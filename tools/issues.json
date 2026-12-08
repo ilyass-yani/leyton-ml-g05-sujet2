@@ -1,0 +1,936 @@
+{
+  "labels": [
+    {
+      "name": "epic",
+      "color": "6f42c1",
+      "description": "Épopée regroupant des user stories"
+    },
+    {
+      "name": "user-story",
+      "color": "0e8a16",
+      "description": "User story livrable"
+    },
+    {
+      "name": "task",
+      "color": "c2e0c6",
+      "description": "Tâche technique"
+    },
+    {
+      "name": "bug",
+      "color": "d73a4a",
+      "description": "Dysfonctionnement"
+    },
+    {
+      "name": "spike",
+      "color": "fbca04",
+      "description": "Exploration technique à durée limitée"
+    },
+    {
+      "name": "doc",
+      "color": "0075ca",
+      "description": "Documentation"
+    },
+    {
+      "name": "risk",
+      "color": "b60205",
+      "description": "Risque suivi avec plan B"
+    },
+    {
+      "name": "chore",
+      "color": "ededed",
+      "description": "Maintenance, outillage, organisation"
+    },
+    {
+      "name": "ingestion",
+      "color": "1d76db",
+      "description": "Lecture et compréhension des documents client"
+    },
+    {
+      "name": "search",
+      "color": "1d76db",
+      "description": "Recherche bibliographique et API"
+    },
+    {
+      "name": "rerank",
+      "color": "1d76db",
+      "description": "Brique ML de re-ranking"
+    },
+    {
+      "name": "generation",
+      "color": "1d76db",
+      "description": "Rédaction du rapport"
+    },
+    {
+      "name": "verification",
+      "color": "1d76db",
+      "description": "Vérification des citations"
+    },
+    {
+      "name": "eval",
+      "color": "1d76db",
+      "description": "Évaluation, métriques, protocole"
+    },
+    {
+      "name": "app",
+      "color": "1d76db",
+      "description": "Interface utilisateur"
+    },
+    {
+      "name": "infra",
+      "color": "1d76db",
+      "description": "Configuration, CLI, CI, cache"
+    },
+    {
+      "name": "data-annotation",
+      "color": "1d76db",
+      "description": "Jeu de données et annotation"
+    },
+    {
+      "name": "P0-bloquant",
+      "color": "b60205",
+      "description": "Sans cela le projet ne tient pas"
+    },
+    {
+      "name": "P1-important",
+      "color": "d93f0b",
+      "description": "Attendu pour un bon rendu"
+    },
+    {
+      "name": "P2-confort",
+      "color": "fef2c0",
+      "description": "Améliore sans être requis"
+    },
+    {
+      "name": "P3-bonus",
+      "color": "c5def5",
+      "description": "Démarque le projet si le temps le permet"
+    },
+    {
+      "name": "phase-0",
+      "color": "e4e669",
+      "description": "Phase 0-1 : cadrage"
+    },
+    {
+      "name": "phase-1",
+      "color": "e4e669",
+      "description": "Phase 0-1 : données et sources"
+    },
+    {
+      "name": "phase-2",
+      "color": "e4e669",
+      "description": "Phase 2 : pipeline E2E"
+    },
+    {
+      "name": "phase-3",
+      "color": "e4e669",
+      "description": "Phase 3 : brique ML"
+    },
+    {
+      "name": "phase-4",
+      "color": "e4e669",
+      "description": "Phase 4 : rédaction et vérification"
+    },
+    {
+      "name": "phase-5",
+      "color": "e4e669",
+      "description": "Phase 5 : évaluation"
+    },
+    {
+      "name": "phase-6",
+      "color": "e4e669",
+      "description": "Phase 6 : interface et doc"
+    },
+    {
+      "name": "phase-7",
+      "color": "e4e669",
+      "description": "Phase 7 : rendu et soutenance"
+    },
+    {
+      "name": "good-first-issue",
+      "color": "7057ff",
+      "description": "Bon point d'entrée"
+    },
+    {
+      "name": "needs-decision",
+      "color": "fbca04",
+      "description": "Attend une décision ou une information externe"
+    },
+    {
+      "name": "blocked",
+      "color": "000000",
+      "description": "Bloqué par autre chose"
+    }
+  ],
+  "milestones": [
+    {
+      "title": "M0 — Cadrage et données",
+      "due_on": "2026-12-06",
+      "description": "Un membre extérieur comprend le projet en lisant le README"
+    },
+    {
+      "title": "M1 — Pipeline E2E v0",
+      "due_on": "2026-12-20",
+      "description": "Les 3 dossiers de dev donnent un rapport sans intervention manuelle"
+    },
+    {
+      "title": "M2 — Brique ML évaluée",
+      "due_on": "2027-01-03",
+      "description": "Le cross-encoder ou l'hybride bat BM25 de façon mesurable, ou l'échec est documenté"
+    },
+    {
+      "title": "M3 — Rédaction sourcée vérifiée",
+      "due_on": "2027-01-10",
+      "description": "0 référence inexistante, moins de 5 % d'affirmations non soutenues"
+    },
+    {
+      "title": "M4 — Évaluation et comparaison",
+      "due_on": "2027-01-14",
+      "description": "Chaque affirmation de la soutenance est adossée à un chiffre"
+    },
+    {
+      "title": "M5 — Interface et documentation",
+      "due_on": "2027-01-18",
+      "description": "Une personne extérieure lance l'app en moins de 10 min depuis le README"
+    },
+    {
+      "title": "M6 — Gel du périmètre",
+      "due_on": "2027-01-17",
+      "description": "Reproductibilité vérifiée sur machine vierge"
+    },
+    {
+      "title": "M7 — Soutenance et rendu",
+      "due_on": "2027-01-25",
+      "description": "Tag v1.0, chacun présente n'importe quelle partie sans notes"
+    }
+  ],
+  "issues": [
+    {
+      "title": "EPIC 0 — Organisation, cadrage et dépôt",
+      "body": "**Objectif** : à la fin de la première semaine, le dépôt existe, le besoin métier est reformulé, l'architecture est dessinée.\n**Milestone** : M0 · **Phase** : `phase-0` · **Priorité** : `P0-bloquant`\n\n### Stories de cette épopée\n_À compléter avec les numéros d'issue après création._\n",
+      "labels": [
+        "epic",
+        "phase-0",
+        "P0-bloquant"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "EPIC 1 — Données et sources de recherche",
+      "body": "**Objectif** : disposer de dossiers clients fictifs crédibles et d'un accès unifié aux bases bibliographiques.\n**Milestone** : M0 · **Phase** : `phase-1` · **Priorité** : `P0-bloquant`\n\n### Stories de cette épopée\n_À compléter avec les numéros d'issue après création._\n",
+      "labels": [
+        "epic",
+        "phase-1",
+        "P0-bloquant"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "EPIC 2 — Pipeline de bout en bout (v0 simple)",
+      "body": "**Objectif** : produire un premier rapport complet, même médiocre. *Règle d'or : une solution simple qui marche de bout en bout vaut mieux qu'une brique parfaite isolée.*\n**Milestone** : M1 · **Phase** : `phase-2` · **Priorité** : `P0-bloquant`\n\n### Stories de cette épopée\n_À compléter avec les numéros d'issue après création._\n",
+      "labels": [
+        "epic",
+        "phase-2",
+        "P0-bloquant"
+      ],
+      "milestone": "M1 — Pipeline E2E v0"
+    },
+    {
+      "title": "EPIC 3 — Brique ML : re-ranking des sources",
+      "body": "**Objectif** : le cœur noté. Répondre à la question du sujet : *comment la solution apprend-elle à trouver, trier et relier les bonnes sources au projet du client ?*\n**Milestone** : M2 · **Phase** : `phase-3` · **Priorité** : `P0-bloquant`\n\n### Stories de cette épopée\n_À compléter avec les numéros d'issue après création._\n",
+      "labels": [
+        "epic",
+        "phase-3",
+        "P0-bloquant"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "EPIC 4 — Rédaction sourcée et vérification des citations",
+      "body": "**Objectif** : aucune affirmation externe sans source, et une **preuve automatique** de cette règle.\n**Milestone** : M3 · **Phase** : `phase-4` · **Priorité** : `P0-bloquant`\n\n### Stories de cette épopée\n_À compléter avec les numéros d'issue après création._\n",
+      "labels": [
+        "epic",
+        "phase-4",
+        "P0-bloquant"
+      ],
+      "milestone": "M3 — Rédaction sourcée vérifiée"
+    },
+    {
+      "title": "EPIC 5 — Évaluation et comparaison au rapport manuel",
+      "body": "**Objectif** : prouver, chiffres à l'appui, ce que la solution apporte. Le sujet demande explicitement une comparaison avec un rapport rédigé à la main.\n**Milestone** : M4 · **Phase** : `phase-5` · **Priorité** : `P0-bloquant`\n\n**Protocole en trois niveaux**\n\n| Niveau | Question | Métriques |\n|---|---|---|\n| Sélection des sources | Les bonnes sources remontent-elles ? | nDCG@10, Recall@20, MRR, ablation BM25 / embeddings / hybride / cross-encoder |\n| Fiabilité du texte | Chaque affirmation est-elle soutenue ? | taux d'affirmations non soutenues, précision et rappel des citations, références inexistantes (cible 0) |\n| Utilité métier | Un consultant gagne-t-il du temps sans perdre en qualité ? | couverture des sources clés, temps de rédaction, note de relecture sur grille |\n\n### Stories de cette épopée\n_À compléter avec les numéros d'issue après création._\n",
+      "labels": [
+        "epic",
+        "phase-5",
+        "P0-bloquant"
+      ],
+      "milestone": "M4 — Évaluation et comparaison"
+    },
+    {
+      "title": "EPIC 6 — Interface, démo, documentation et qualité du dépôt",
+      "body": "**Objectif** : un prototype qu'un jury peut utiliser en direct, sur un dépôt propre. **Démarre dès que le pipeline de base tourne** et s'enrichit à chaque phase.\n**Milestone** : M5 · **Phase** : `phase-6` · **Priorité** : `P1-important`\n\n### Stories de cette épopée\n_À compléter avec les numéros d'issue après création._\n",
+      "labels": [
+        "epic",
+        "phase-6",
+        "P1-important"
+      ],
+      "milestone": "M5 — Interface et documentation"
+    },
+    {
+      "title": "EPIC 7 — Rendu final et soutenance",
+      "body": "**Objectif** : geler, durcir, répéter. La soutenance est **très importante** dans la notation : démo et défense des choix.\n**Milestones** : M6, M7 · **Phase** : `phase-7` · **Priorité** : `P0-bloquant`\n\n### Stories de cette épopée\n_À compléter avec les numéros d'issue après création._\n",
+      "labels": [
+        "epic",
+        "phase-7",
+        "P0-bloquant"
+      ],
+      "milestone": "M6 — Gel du périmètre"
+    },
+    {
+      "title": "US-01 — Création du dépôt et de sa structure",
+      "body": "> En tant que **membre de l'équipe**, je veux un dépôt Git structuré et partagé afin que tout le travail soit versionné et évaluable dès le premier jour.\n\n**Critères d'acceptation**\n- Le dépôt `leyton-ml-gXX-sujet2` existe et l'encadrant y est invité en lecture au minimum.\n- L'arborescence contient `README.md`, `docs/`, `data/`, `src/`, `reports/`, `tests/`, `notebooks/`.\n- `.gitignore` exclut `.env`, `data/raw/`, `*.ckpt`, `.cache/`, `__pycache__/`.\n- `.env.example` liste toutes les variables d'environnement attendues, sans valeur.\n- La branche `main` est protégée : pas de push direct, 1 relecture obligatoire avant fusion.\n- Le groupe est inscrit dans le Google Sheet de suivi (une ligne par groupe).\n\n**Tâches**\n1. `chore: init repo + arborescence + .gitignore`\n2. Ajouter `README.md` squelette (équipe, problème, architecture, installation, résultats)\n3. Configurer la protection de `main` + règle de relecture\n4. Rédiger `CONTRIBUTING.md` : convention de commits `<composant>: <verbe à l'infinitif>` (ex. `rerank: ajoute le fine-tuning du cross-encoder`)\n5. Créer les labels, les 8 milestones et le tableau GitHub Projects\n6. Inviter l'encadrant, inscrire le groupe dans le Google Sheet\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "infra",
+        "phase-0",
+        "user-story"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "US-02 — Note de cadrage métier CIR/CII",
+      "body": "> En tant que **membre de l'équipe**, je veux comprendre et reformuler le parcours CIR/CII afin de ne pas construire un outil à côté du besoin réel du consultant.\n\n**Critères d'acceptation**\n- `docs/cadrage.md` fait ~1 page et couvre : le parcours CIR/CII, la place du rapport technique justificatif, les critères d'innovation (incertitude scientifique ou technique, verrou levé, démarche expérimentale), ce qu'est un état de l'art attendu en cas de contrôle.\n- Le vocabulaire est appuyé sur le **BOFiP** et le **manuel de Frascati**, avec les références citées.\n- Un glossaire de 10 à 15 termes est inclus (verrou, état de l'art, incertitude, démarche expérimentale, etc.).\n- Chaque membre a lu le sujet et a signé la note (liste de noms en fin de fichier).\n\n**Tâches**\n1. Lecture individuelle du sujet par chaque membre\n2. Atelier de 1 h : reformulation collective au tableau\n3. `docs: ajoute la note de cadrage CIR/CII`\n4. Extraire le glossaire dans `docs/glossaire.md`\n5. Faire valider la note par l'encadrant ou un intervenant Leyton\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "doc",
+        "phase-0",
+        "user-story"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "US-03 — Schéma d'architecture de bout en bout",
+      "body": "> En tant que **jury**, je veux voir où se situe la brique ML dans la chaîne afin de juger si elle est utile et intégrée, et non plaquée.\n\n**Critères d'acceptation**\n- `docs/architecture.md` contient un schéma : *compréhension → requêtes → recherche → re-ranking → rédaction → vérification → export*.\n- Chaque bloc indique ses entrées, ses sorties et le format d'échange (JSON nommé).\n- La brique ML est localisée explicitement, et le choix du re-ranking est justifié en 1 paragraphe (pourquoi là plutôt qu'ailleurs).\n- Le schéma est au format texte versionnable (Mermaid) et non une image opaque.\n\n**Tâches**\n1. Dessiner le flux en séance\n2. `docs: ajoute le schéma d'architecture (mermaid)`\n3. Rédiger la justification du placement de la brique ML\n4. Définir et documenter les contrats JSON entre modules\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "doc",
+        "phase-0",
+        "user-story"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "US-04 — Rituels d'équipe et journal de bord",
+      "body": "> En tant que **membre de l'équipe**, je veux des rituels courts et un journal afin que les blocages soient visibles et que la contribution de chacun soit traçable.\n\n**Critères d'acceptation**\n- Deux points de 15 min par semaine sont planifiés (jour et heure fixes), format *fait / bloquant / prochain pas*.\n- `docs/journal.md` contient une entrée par point, datée.\n- Une démo interne de fin de semaine est planifiée : le pipeline tourne de bout en bout, même imparfait.\n- Le tableau GitHub Projects a une colonne par état et une personne assignée par tâche.\n\n**Tâches**\n1. Fixer les créneaux et les inscrire dans un calendrier partagé\n2. Créer `docs/journal.md` avec le gabarit d'entrée\n3. Configurer les colonnes et l'automatisation du board GitHub Projects\n\n**Estimation : 2 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "chore",
+        "phase-0",
+        "user-story"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "US-05 — Déclaration de l'usage de l'IA générative",
+      "body": "> En tant que **encadrant**, je veux savoir où l'IA générative a été utilisée afin d'évaluer le travail réel de l'équipe.\n\n**Critères d'acceptation**\n- `docs/usage_ia.md` existe et liste, par entrée : l'outil, l'usage, la date, le membre, et **ce qui a été vérifié à la main**.\n- Le fichier est mis à jour au fil de l'eau, pas reconstitué la veille du rendu (visible dans l'historique Git).\n- La génération des dossiers clients fictifs y est explicitement déclarée.\n\n**Tâches**\n1. Créer `docs/usage_ia.md` avec le gabarit de tableau\n2. Ajouter un rappel dans le gabarit de pull request\n\n**Estimation : 1 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "doc",
+        "phase-0",
+        "user-story"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "US-06 — Dossiers clients fictifs",
+      "body": "> En tant que **membre de l'équipe**, je veux 3 à 5 dossiers clients fictifs de domaines variés afin de développer et d'évaluer sans jamais toucher à des données réelles.\n\n**Critères d'acceptation**\n- 3 à 5 dossiers existent dans `data/dossiers/`, de domaines nettement différents (p. ex. vision industrielle, matériau composite, logiciel de planification).\n- Chaque dossier contient **3 à 6 documents internes** : spécification, compte-rendu de réunion, notes d'essais.\n- Chaque dossier porte **au moins 2 verrous techniques réels** et des incertitudes identifiables, pas du remplissage.\n- Un dossier est **scellé comme jeu de test** : documenté dans `data/README.md`, jamais ouvert pendant le développement.\n- Les formats sont mélangés (PDF, DOCX, TXT) pour exercer l'ingestion.\n- Aucune donnée réelle, personnelle ou confidentielle. L'usage de l'IA générative pour la rédaction est déclaré dans `docs/usage_ia.md`.\n\n**Tâches**\n1. Choisir les domaines et répartir un dossier par membre\n2. Rédiger les documents (IA générative + relecture humaine obligatoire)\n3. Convertir en PDF / DOCX / TXT\n4. `data: ajoute les dossiers clients fictifs d1..d5`\n5. Écrire `data/README.md` : description de chaque dossier, verrous attendus, dossier scellé\n6. Relecture croisée de crédibilité métier (un dossier relu par son auteur ≠ relecteur)\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "data-annotation",
+        "phase-1",
+        "user-story"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "US-07 — Spike : évaluation des API bibliographiques",
+      "body": "> En tant que **membre de l'équipe**, je veux savoir quelles API publiques sont exploitables afin de ne pas bâtir la recherche sur une source qui lâchera en janvier.\n\n**Critères d'acceptation**\n- OpenAlex, Semantic Scholar, arXiv, Crossref et, si possible, une base de brevets accessible sont testés avec une requête réelle.\n- `docs/sources.md` compare pour chacune : couverture, champs de métadonnées disponibles, quotas, authentification requise, conditions d'utilisation, format de réponse.\n- Une recommandation écrite désigne la ou les sources primaires et les sources de secours.\n- Les conditions d'utilisation et les licences sont vérifiées et citées.\n\n**Tâches**\n1. Notebook d'exploration par API\n2. `docs: compare les API bibliographiques et recommande`\n3. Noter les quotas et les en-têtes de limitation de débit\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "phase-1",
+        "search",
+        "spike",
+        "user-story"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "US-08 — Client de recherche unifié",
+      "body": "> En tant que **développeur du pipeline**, je veux un unique client `search/` qui renvoie un format commun afin que le reste du système ignore quelle base l'a fourni.\n\n**Critères d'acceptation**\n- `src/search/` expose une fonction unique, p. ex. `search(query, limit, lang) -> list[Source]`.\n- `Source` est un modèle validé (Pydantic) : `title`, `abstract`, `authors`, `year`, `identifier` (DOI ou ID natif), `url`, `venue`, `provider`.\n- Au moins 2 fournisseurs sont implémentés derrière la même interface.\n- Un **cache disque** est actif dès le premier jour : une requête déjà vue ne repart pas sur le réseau.\n- Les erreurs 429 et 5xx déclenchent un *retry* avec recul exponentiel, puis un repli sur le fournisseur de secours.\n- Le dédoublonnage par DOI (et par titre normalisé à défaut) est testé unitairement.\n- Les tests tournent **hors réseau** grâce à des réponses enregistrées.\n\n**Tâches**\n1. `search: définit le modèle Source et l'interface provider`\n2. Implémenter le fournisseur OpenAlex\n3. Implémenter le fournisseur Crossref ou Semantic Scholar\n4. `search: ajoute le cache disque des requêtes`\n5. `search: ajoute retry, backoff et repli de fournisseur`\n6. Dédoublonnage par DOI + titre normalisé\n7. Tests unitaires avec réponses enregistrées (fixtures)\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "phase-1",
+        "search",
+        "user-story"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "US-09 — Configuration unique et secrets",
+      "body": "> En tant que **membre de l'équipe**, je veux un seul point de configuration afin que personne ne code en dur une clé ou un chemin.\n\n**Critères d'acceptation**\n- `config.yaml` (ou `settings.py`) centralise : modèles utilisés, seuils, `k` de recherche, graine aléatoire, chemins.\n- Les clés d'API viennent uniquement de `.env`, absent du dépôt ; `.env.example` est à jour.\n- La graine aléatoire est fixée et lue depuis la configuration.\n- Un démarrage sans `.env` donne un message d'erreur explicite, pas une pile d'exceptions.\n\n**Tâches**\n1. `infra: centralise la configuration et le chargement des secrets`\n2. Validation de la configuration au démarrage\n3. Documenter chaque variable dans le README\n\n**Estimation : 2 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "infra",
+        "phase-1",
+        "user-story"
+      ],
+      "milestone": "M0 — Cadrage et données"
+    },
+    {
+      "title": "US-10 — Ingestion des documents client",
+      "body": "> En tant que **consultant**, je veux déposer un dossier de documents hétérogènes afin que le système en extraie le texte sans travail manuel de ma part.\n\n**Critères d'acceptation**\n- PDF, DOCX et TXT sont lus ; un format inconnu est signalé sans faire tomber l'exécution.\n- Le texte est nettoyé : en-têtes et pieds de page répétés retirés, césures recollées, espaces normalisés.\n- Le texte est découpé en passages de taille bornée avec recouvrement, chaque passage portant `doc_id`, `page`, `offset`.\n- La sortie est **un fichier JSON par dossier** dans `data/processed/<dossier>.json`.\n- Tests unitaires sur un document de chaque format.\n\n**Tâches**\n1. `ingestion: lit PDF, DOCX et TXT`\n2. `ingestion: nettoie le texte extrait`\n3. `ingestion: découpe en passages avec métadonnées de position`\n4. Écriture JSON + validation de schéma\n5. Tests unitaires par format\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "ingestion",
+        "phase-2",
+        "user-story"
+      ],
+      "milestone": "M1 — Pipeline E2E v0"
+    },
+    {
+      "title": "US-11 — Fiche projet extraite par LLM sous schéma strict",
+      "body": "> En tant que **consultant**, je veux que le système résume automatiquement le projet du client afin de ne pas réécrire moi-même l'objectif et les verrous.\n\n**Critères d'acceptation**\n- La fiche contient : `objectif`, `etat_initial_technique`, `verrous[]`, `incertitudes[]`, `hypotheses_testees[]`, `resultats_essais[]`, `mots_cles_fr[]`, `mots_cles_en[]`.\n- La sortie du LLM est **validée par un modèle Pydantic** ; en cas d'échec, une relance avec le message d'erreur est tentée, puis l'échec est journalisé.\n- Chaque élément de la fiche porte la référence du passage source (`doc_id`, `offset`) pour permettre la traçabilité.\n- Le prompt est versionné dans `src/prompts/` avec un numéro de version.\n- Les appels LLM passent par un cache disque (même entrée → même sortie, sans coût).\n- La fiche est produite sur les 3 dossiers de développement et relue à la main une fois.\n\n**Tâches**\n1. `ingestion: définit le schéma Pydantic de la fiche projet`\n2. `ingestion: ajoute le prompt d'extraction versionné`\n3. `ingestion: valide et relance en cas de JSON invalide`\n4. `infra: ajoute le cache des appels LLM`\n5. Relier chaque champ à son passage source\n6. Revue manuelle de qualité sur 3 dossiers\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "ingestion",
+        "phase-2",
+        "user-story"
+      ],
+      "milestone": "M1 — Pipeline E2E v0"
+    },
+    {
+      "title": "US-12 — Génération de requêtes multilingues",
+      "body": "> En tant que **système de recherche**, je veux des requêtes variées dérivées de la fiche projet afin de ne pas manquer l'état de l'art pour un simple écart de vocabulaire.\n\n**Critères d'acceptation**\n- 5 à 15 requêtes sont produites par dossier, **en anglais et en français**.\n- Les requêtes incluent des synonymes et des reformulations, et **au moins une requête par verrou identifié**.\n- Chaque requête porte son origine (`verrou_id`, type de reformulation) pour l'analyse d'erreurs ultérieure.\n- Les doublons de requêtes sont supprimés après normalisation.\n\n**Tâches**\n1. `search: génère les requêtes depuis la fiche projet`\n2. Ajouter les variantes par synonymes et les traductions\n3. Traçage de l'origine de chaque requête\n4. Test : au moins une requête par verrou\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "phase-2",
+        "search",
+        "user-story"
+      ],
+      "milestone": "M1 — Pipeline E2E v0"
+    },
+    {
+      "title": "US-13 — Collecte et dédoublonnage des candidats",
+      "body": "> En tant que **système**, je veux un vivier de 100 à 300 candidats par dossier afin que le re-ranking ait de quoi trier.\n\n**Critères d'acceptation**\n- Toutes les requêtes du dossier sont exécutées et les résultats fusionnés.\n- Le dédoublonnage se fait par DOI, puis par titre normalisé.\n- 100 à 300 candidats sont conservés par dossier, avec les métadonnées complètes.\n- Les candidats sont persistés dans `data/candidates/<dossier>.jsonl` pour pouvoir rejouer sans réseau.\n\n**Tâches**\n1. `search: exécute le lot de requêtes et fusionne les résultats`\n2. Dédoublonnage et contrôle de complétude des métadonnées\n3. Persistance JSONL + rapport de collecte (nombre par requête, taux de doublons)\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "phase-2",
+        "search",
+        "user-story"
+      ],
+      "milestone": "M1 — Pipeline E2E v0"
+    },
+    {
+      "title": "US-14 — Baseline BM25",
+      "body": "> En tant que **responsable ML**, je veux une baseline BM25 figée afin que tout gain de la brique ML soit mesuré contre une référence honnête.\n\n**Critères d'acceptation**\n- BM25 (`rank_bm25`) classe les candidats et renvoie le top 20.\n- La baseline est reproductible : même entrée, même ordre (graine et tokenisation fixées).\n- La tokenisation et le prétraitement sont documentés dans `docs/choix_techniques.md`.\n- La baseline est **gelée** : toute modification ultérieure fait l'objet d'une issue et d'une note dans le rapport d'expériences.\n\n**Tâches**\n1. `rerank: ajoute la baseline BM25`\n2. Documenter la tokenisation\n3. Test de reproductibilité de l'ordre\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "phase-2",
+        "rerank",
+        "user-story"
+      ],
+      "milestone": "M1 — Pipeline E2E v0"
+    },
+    {
+      "title": "US-15 — Rédaction minimale du rapport",
+      "body": "> En tant que **consultant**, je veux un rapport complet généré automatiquement afin d'avoir un brouillon à corriger plutôt qu'une page blanche.\n\n**Critères d'acceptation**\n- Le LLM ne reçoit **que** les extraits fournis ; aucune connaissance externe n'est sollicitée dans le prompt.\n- Chaque affirmation externe porte un identifiant de source au format `[S3]`.\n- Le rapport suit le gabarit : *contexte · état de l'art · verrous · travaux réalisés · incertitudes levées · bibliographie*.\n- La sortie est déterministe à graine fixée et prompt figé.\n- Les 3 dossiers de développement produisent un rapport **sans aucune intervention manuelle**.\n\n**Tâches**\n1. `generation: ajoute le gabarit de rapport`\n2. `generation: ajoute le prompt de rédaction contrainte v1`\n3. Mapper les identifiants `[S#]` vers les sources réelles\n4. Test de bout en bout sur 3 dossiers\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "generation",
+        "phase-2",
+        "user-story"
+      ],
+      "milestone": "M1 — Pipeline E2E v0"
+    },
+    {
+      "title": "US-16 — Export Markdown et DOCX",
+      "body": "> En tant que **consultant**, je veux exporter le brouillon en DOCX afin de le retravailler dans mes outils habituels.\n\n**Critères d'acceptation**\n- Export Markdown et DOCX fonctionnels.\n- La **bibliographie est générée par le code** depuis les métadonnées réelles — **jamais rédigée par le LLM** (test automatique qui le vérifie).\n- Le document porte une mention visible : « brouillon généré par IA, à valider par un consultant ».\n- Les identifiants `[S#]` du corps renvoient aux entrées numérotées de la bibliographie.\n\n**Tâches**\n1. `generation: exporte en Markdown`\n2. `generation: exporte en DOCX`\n3. `generation: construit la bibliographie depuis les métadonnées`\n4. Test : aucune référence présente dans la sortie LLM brute\n5. Ajouter le bandeau « brouillon généré par IA »\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "generation",
+        "phase-2",
+        "user-story"
+      ],
+      "milestone": "M1 — Pipeline E2E v0"
+    },
+    {
+      "title": "US-17 — Point d'entrée CLI reproductible",
+      "body": "> En tant que **jury**, je veux lancer `python -m src.run --dossier d1` afin de reproduire un rapport sans lire le code.\n\n**Critères d'acceptation**\n- `python -m src.run --dossier d1` produit un rapport de bout en bout.\n- Les options couvrent au minimum `--dossier`, `--reranker`, `--no-cache`, `--out`.\n- Graine fixée, cache actif : deux exécutions identiques donnent le même rapport.\n- Chaque étape est journalisée avec sa durée, le nombre d'appels LLM et le coût estimé.\n\n**Tâches**\n1. `infra: ajoute le point d'entrée CLI`\n2. `infra: ajoute la journalisation structurée par étape`\n3. Compteur d'appels et de coût\n4. Test de reproductibilité (deux exécutions, même sortie)\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "infra",
+        "phase-2",
+        "user-story"
+      ],
+      "milestone": "M1 — Pipeline E2E v0"
+    },
+    {
+      "title": "US-18 — Intégration continue minimale",
+      "body": "> En tant que **équipe**, je veux que lint et tests tournent à chaque pull request afin que `main` reste toujours exécutable.\n\n**Critères d'acceptation**\n- Un workflow GitHub Actions lance `ruff` (ou `flake8`) + `pytest` sur chaque PR.\n- Les dépendances sont figées (`requirements.txt` ou `pyproject.toml` avec versions).\n- Les tests ne requièrent **ni réseau ni clé d'API**.\n- Le badge d'état CI figure dans le README.\n\n**Tâches**\n1. `infra: ajoute le workflow CI (lint + tests)`\n2. Figer les dépendances\n3. Rendre les tests hors-ligne (fixtures et doublures)\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "infra",
+        "phase-2",
+        "user-story"
+      ],
+      "milestone": "M1 — Pipeline E2E v0"
+    },
+    {
+      "title": "US-19 — Définition de la tâche et guide d'annotation",
+      "body": "> En tant que **annotateur**, je veux une échelle de pertinence écrite et exemplifiée afin que deux personnes annotent la même paire de la même façon.\n\n**Critères d'acceptation**\n- La tâche est définie : entrée = paire *(fiche projet, source candidate)*, sortie = score de pertinence.\n- L'échelle est écrite : **0 = hors sujet · 1 = connexe (même domaine) · 2 = directement utile pour établir l'état de l'art ou le verrou**.\n- `docs/guide_annotation.md` donne **au moins 3 exemples par niveau**, dont des cas limites commentés.\n- Les règles de départage sont explicites (que faire d'un résumé absent, d'une source non anglophone, d'un brevet).\n- L'outil d'annotation est choisi et documenté (feuille partagée ou petite interface).\n\n**Tâches**\n1. `docs: ajoute le guide d'annotation v1`\n2. Collecter et commenter les exemples par niveau\n3. Préparer le support d'annotation (export des paires à annoter)\n4. Session de calibrage de 30 min avant l'annotation réelle\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "data-annotation",
+        "phase-3",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-20 — Construction du jeu de données annoté",
+      "body": "> En tant que **responsable ML**, je veux 400 à 600 paires annotées afin d'entraîner et d'évaluer le re-ranker sur des données qui nous appartiennent.\n\n**Critères d'acceptation**\n- 400 à 600 paires annotées sur 4 à 5 dossiers, dans `data/annotations/`.\n- Les candidats proposés à l'annotation sont **mélangés** : issus de BM25, d'embeddings et de requêtes variées — pas seulement du top BM25.\n- Des **négatifs difficiles** sont inclus : même domaine, mauvais verrou.\n- Le format est stable et documenté : `dossier_id`, `source_id`, `label`, `annotateur`, `date`, `commentaire`.\n- Une **séance d'annotation collective** est planifiée et tenue (c'est la tâche la plus sous-estimée du projet).\n- Point de contrôle au **12 décembre** : si moins de 150 paires, déclencher le plan B (voir `RISK-01`).\n\n**Tâches**\n1. `data: échantillonne les paires à annoter (mélange BM25 / embeddings / requêtes)`\n2. Ajouter les négatifs difficiles\n3. Organiser la séance d'annotation collective\n4. `data: ajoute les annotations (lot 1..n)`\n5. Script de validation du format et de détection des doublons\n6. Point de contrôle d'avancement au 12 décembre\n\n**Estimation : 13 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "data-annotation",
+        "phase-3",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-21 — Accord inter-annotateurs (kappa de Cohen)",
+      "body": "> En tant que **jury**, je veux une mesure de la qualité d'annotation afin de savoir si les scores du modèle reposent sur des étiquettes fiables.\n\n**Critères d'acceptation**\n- **100 paires** sont annotées en double, par deux personnes différentes.\n- Le kappa de Cohen est calculé par un script versionné et reporté dans `reports/annotation.md`.\n- Si **κ < 0,6**, le guide est clarifié et l'exercice est refait ; l'itération est documentée.\n- Les désaccords sont analysés et catégorisés (au moins 10 cas commentés).\n\n**Tâches**\n1. `eval: calcule le kappa de Cohen`\n2. Double annotation de 100 paires\n3. `docs: rapport d'annotation (kappa, désaccords, itérations du guide)`\n4. Si nécessaire : guide v2 + re-annotation\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "data-annotation",
+        "phase-3",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-22 — Découpage par dossier et scellement du jeu de test",
+      "body": "> En tant que **responsable ML**, je veux un découpage par dossier afin que mes scores ne soient pas gonflés par une fuite de données.\n\n**Critères d'acceptation**\n- Le découpage se fait **par dossier, jamais par paire** : entraînement (3 dossiers), validation (1), test (1).\n- Le jeu de test est **scellé** : jamais utilisé pour choisir un modèle, un seuil ou un hyperparamètre avant la phase 5.\n- Un script vérifie l'absence de recouvrement de `source_id` et de doublons entre les jeux.\n- Le découpage est figé dans un fichier versionné (`data/splits.json`), pas recalculé à la volée.\n\n**Tâches**\n1. `eval: fige le découpage par dossier dans splits.json`\n2. `eval: vérifie l'absence de fuite entre les jeux`\n3. Documenter la procédure de scellement dans `docs/choix_techniques.md`\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "eval",
+        "phase-3",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-23 — Re-ranking par embeddings multilingues (zéro-shot)",
+      "body": "> En tant que **responsable ML**, je veux un classement par similarité sémantique sans entraînement afin de mesurer ce qu'apporte le fine-tuning par la suite.\n\n**Critères d'acceptation**\n- Un modèle multilingue (`bge-m3` ou `multilingual-e5`) encode la fiche projet et les candidats.\n- La similarité cosinus produit un classement complet des candidats.\n- Les embeddings sont mis en cache sur disque (ré-exécution sans recalcul).\n- Le modèle et sa version exacte sont figés dans la configuration.\n\n**Tâches**\n1. `rerank: ajoute le re-ranking par embeddings multilingues`\n2. `rerank: met en cache les embeddings`\n3. Mesurer le temps d'encodage par dossier\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "phase-3",
+        "rerank",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-24 — Fusion hybride BM25 + embeddings (RRF)",
+      "body": "> En tant que **responsable ML**, je veux une fusion lexicale + sémantique afin de disposer d'un plan B solide si le cross-encoder ne bat pas la baseline.\n\n**Critères d'acceptation**\n- Une fusion par **Reciprocal Rank Fusion** combine les deux classements.\n- Le paramètre `k` de la RRF est réglé sur la **validation uniquement**.\n- La configuration de fusion est reproductible et versionnée.\n\n**Tâches**\n1. `rerank: ajoute la fusion RRF`\n2. Régler `k` sur la validation\n3. Comparer à BM25 seul et aux embeddings seuls\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "phase-3",
+        "rerank",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-25 — Cross-encoder fine-tuné",
+      "body": "> En tant que **consultant**, je veux que les sources vraiment utiles arrivent en tête afin de ne pas lire 100 résumés pour en garder 10.\n\n**Critères d'acceptation**\n- Un cross-encoder (`bge-reranker` ou modèle de type `mMiniLM`) est fine-tuné sur les annotations.\n- Une **variante entraînée avec perte par paires** est également évaluée.\n- Entraînement : quelques epochs, faible taux d'apprentissage, arrêt précoce sur la validation.\n- **3 graines** sont utilisées pour mesurer la variance.\n- L'entraînement tient sur un GPU gratuit (Colab ou Kaggle) et le notebook ou script est reproductible depuis le dépôt.\n- Le modèle est versionné (poids stockés hors dépôt + script de téléchargement) et chargeable par un numéro de version.\n\n**Tâches**\n1. `rerank: prépare les données d'entraînement du cross-encoder`\n2. `rerank: ajoute le script d'entraînement (point-wise)`\n3. `rerank: ajoute la variante à perte par paires`\n4. Lancer sur 3 graines et consigner les résultats\n5. Versionner le modèle + script de téléchargement\n6. `docs: journal d'entraînement (hyperparamètres, durées, courbes)`\n\n**Estimation : 13 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "phase-3",
+        "rerank",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-26 — Tableau d'ablation et métriques",
+      "body": "> En tant que **jury**, je veux un tableau d'ablation chiffré afin de vérifier que l'apport de la brique ML est mesuré et non affirmé.\n\n**Critères d'acceptation**\n- Quatre configurations sont comparées : **BM25 · embeddings · hybride RRF · cross-encoder fine-tuné**.\n- Les métriques rapportées sont **nDCG@10, Recall@20, MRR et Precision@5**, sur le jeu de test.\n- Chaque chiffre est donné en **moyenne ± écart-type sur 3 graines**.\n- Le tableau est produit par un script (`python -m src.eval.ablation`), pas rempli à la main.\n- Les résultats sont consignés dans `reports/experiments.md` avec la date et la version du modèle.\n\n**Tâches**\n1. `eval: implémente nDCG@k, Recall@k, MRR, Precision@k`\n2. Tests unitaires des métriques sur des cas calculés à la main\n3. `eval: ajoute le script d'ablation multi-graines`\n4. `reports: ajoute le tableau d'ablation`\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "eval",
+        "phase-3",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-27 — Analyse d'erreurs du re-ranker",
+      "body": "> En tant que **jury**, je veux savoir où le modèle se trompe et pourquoi afin de juger la compréhension de l'équipe, pas seulement ses scores.\n\n**Critères d'acceptation**\n- **20 cas mal classés** sont extraits et examinés individuellement.\n- Ils sont regroupés **par cause** (p. ex. même domaine mauvais verrou, résumé absent, langue, vocabulaire trop général) avec un effectif par catégorie.\n- Chaque catégorie est accompagnée d'une piste d'amélioration réaliste.\n- L'analyse est dans `reports/error_analysis.md`.\n\n**Tâches**\n1. `eval: extrait les N pires cas du jeu de test`\n2. Analyse manuelle et catégorisation\n3. `reports: ajoute l'analyse d'erreurs`\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "eval",
+        "phase-3",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-28 — Intégration du re-ranker au pipeline",
+      "body": "> En tant que **consultant**, je veux que seules les sources jugées pertinentes alimentent la rédaction afin que le rapport ne soit pas pollué par du bruit.\n\n**Critères d'acceptation**\n- Le re-ranker est appelé dans le pipeline entre la recherche et la rédaction.\n- Un **seuil de score**, calibré sur la **validation** (jamais sur le test), filtre les sources transmises au LLM.\n- Le choix du seuil et sa calibration sont documentés avec la courbe précision/rappel associée.\n- Les scores de re-ranking sont **visibles dans l'interface** et stockés dans le fichier d'audit.\n- `--reranker {bm25,embeddings,hybrid,cross-encoder}` permet de rejouer n'importe quelle configuration.\n\n**Tâches**\n1. `rerank: branche le re-ranker dans le pipeline`\n2. `rerank: calibre le seuil sur la validation`\n3. Exposer les scores en sortie et dans l'audit\n4. Option CLI de sélection du re-ranker\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "generation",
+        "phase-3",
+        "rerank",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-29 — Exemples d'explication du modèle",
+      "body": "> En tant que **membre de l'équipe en soutenance**, je veux des exemples concrets afin d'expliquer le comportement du modèle sans me réfugier derrière les métriques.\n\n**Critères d'acceptation**\n- **2 ou 3 cas** où le modèle corrige visiblement BM25 sont documentés (source, avant/après, raison).\n- **1 cas** où le modèle se trompe est documenté, avec la cause probable.\n- Les exemples sont dans `docs/explications_ml.md` et repris dans les slides.\n\n**Tâches**\n1. Sélectionner les cas depuis l'analyse d'erreurs\n2. `docs: ajoute les exemples d'explication du re-ranker`\n3. Préparer la diapositive correspondante\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "doc",
+        "eval",
+        "phase-3",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-30 — Extensions du re-ranking (bonus)",
+      "body": "> En tant que **équipe**, je veux aller plus loin si le temps le permet afin de démarquer le projet.\n\n**Critères d'acceptation** (au moins une des trois, chacune mesurée)\n- **Ranking par verrou** : chaque verrou est relié à ses propres sources, et la métrique est calculée par verrou.\n- **Diversité par MMR** : les sources redondantes sont détectées et le gain de couverture est mesuré.\n- **Distillation** du cross-encoder : réduction du coût d'inférence chiffrée à qualité comparable.\n\n**Tâches**\n1. Choisir l'extension en fonction du temps restant\n2. Implémenter et mesurer\n3. `reports: ajoute l'évaluation de l'extension`\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P3-bonus",
+        "phase-3",
+        "rerank",
+        "user-story"
+      ],
+      "milestone": "M2 — Brique ML évaluée"
+    },
+    {
+      "title": "US-31 — Rédaction contrainte section par section",
+      "body": "> En tant que **vérificateur fiscal**, je veux que chaque affirmation externe du rapport soit attribuée afin de pouvoir la contrôler.\n\n**Critères d'acceptation**\n- Le LLM ne reçoit que les extraits retenus (titre, résumé, passages utiles), chacun avec un identifiant.\n- La consigne impose : citer chaque affirmation externe `[S#]`, ne rien affirmer hors extraits, écrire **« information non trouvée »** plutôt que d'inventer.\n- La rédaction se fait **section par section** (état de l'art, verrous, comparaison aux solutions existantes), pas en un bloc unique.\n- Un test automatique détecte toute affirmation externe sans marqueur de source.\n- Les prompts sont versionnés et la version est enregistrée dans le fichier d'audit.\n\n**Tâches**\n1. `generation: découpe la rédaction par section`\n2. `generation: durcit le prompt (abstention explicite, citation obligatoire)`\n3. `generation: détecte les affirmations sans source`\n4. Versionner les prompts et les journaliser\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "generation",
+        "phase-4",
+        "user-story"
+      ],
+      "milestone": "M3 — Rédaction sourcée vérifiée"
+    },
+    {
+      "title": "US-32 — Bibliographie générée par le code",
+      "body": "> En tant que **vérificateur fiscal**, je veux que les références soient construites à partir de métadonnées réelles afin qu'aucune référence ne soit inventée.\n\n**Critères d'acceptation**\n- La bibliographie est produite **exclusivement** par le code à partir de `title`, `authors`, `year`, `DOI`.\n- Un test garantit que **le LLM n'écrit jamais une référence** (aucune entrée bibliographique dans sa sortie brute).\n- Un style de citation unique et cohérent est appliqué.\n\n**Tâches**\n1. `generation: formate la bibliographie depuis les métadonnées`\n2. Test anti-référence-hallucinée sur la sortie LLM\n3. Documenter le style de citation retenu\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "generation",
+        "phase-4",
+        "user-story"
+      ],
+      "milestone": "M3 — Rédaction sourcée vérifiée"
+    },
+    {
+      "title": "US-33 — Vérification d'existence des sources",
+      "body": "> En tant que **consultant**, je veux une garantie que chaque source citée existe réellement afin de ne pas présenter une référence fantôme en contrôle.\n\n**Critères d'acceptation**\n- Pour chaque source, le **DOI ou l'identifiant est résolu** auprès de Crossref ou OpenAlex.\n- Le **titre renvoyé est comparé** au titre stocké (similarité normalisée, seuil documenté).\n- Une source non résolue ou dont le titre diverge est **retirée du rapport** et consignée.\n- Le rapport de vérification indique : nombre de sources, résolues, rejetées, motifs.\n- **Objectif tenu : 0 référence inexistante sur le jeu de test.**\n\n**Tâches**\n1. `verification: résout les DOI et identifiants`\n2. `verification: compare les titres`\n3. `verification: retire et journalise les sources non résolues`\n4. Test de bout en bout : 0 référence inexistante\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "phase-4",
+        "user-story",
+        "verification"
+      ],
+      "milestone": "M3 — Rédaction sourcée vérifiée"
+    },
+    {
+      "title": "US-34 — Vérificateur de soutien par NLI (seconde brique ML)",
+      "body": "> En tant que **consultant**, je veux savoir si le passage cité **soutient réellement** la phrase afin de corriger en priorité ce qui est douteux.\n\n**Critères d'acceptation**\n- Pour chaque phrase citée, un modèle d'**inférence textuelle multilingue** (cross-encoder NLI) juge si le passage source implique la phrase.\n- Le verdict est à trois valeurs : **soutenue · partiellement soutenue · non soutenue**.\n- Les phrases non soutenues sont **réécrites, supprimées ou signalées au consultant**, selon une politique écrite et configurable.\n- Le taux d'affirmations non soutenues est calculé et consigné à chaque exécution.\n- Le modèle et sa version sont figés dans la configuration.\n\n**Tâches**\n1. `verification: intègre le modèle NLI multilingue`\n2. `verification: segmente le rapport en phrases citées`\n3. `verification: mappe chaque phrase vers son passage source`\n4. `verification: applique la politique de traitement des phrases non soutenues`\n5. Mesurer le taux d'affirmations non soutenues avant / après traitement\n\n**Estimation : 13 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "phase-4",
+        "user-story",
+        "verification"
+      ],
+      "milestone": "M3 — Rédaction sourcée vérifiée"
+    },
+    {
+      "title": "US-35 — Évaluation du vérificateur de citations",
+      "body": "> En tant que **jury**, je veux que le vérificateur soit lui-même évalué afin de savoir si l'on peut se fier à ses verdicts.\n\n**Critères d'acceptation**\n- **150 à 200 phrases** sont annotées manuellement (soutenue / non soutenue).\n- Des **cas négatifs fabriqués** sont ajoutés en altérant des phrases correctes (inversion de résultat, changement de chiffre, changement de portée).\n- **Précision, rappel et F1** du vérificateur sont rapportés, avec la matrice de confusion.\n- Le protocole d'annotation est documenté, comme pour le re-ranker.\n- Les résultats sont dans `reports/verification_eval.md`.\n\n**Tâches**\n1. `data: annote 150-200 phrases pour le vérificateur`\n2. `data: fabrique des cas négatifs par altération`\n3. `eval: calcule précision, rappel, F1 et matrice de confusion`\n4. `reports: ajoute l'évaluation du vérificateur`\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "eval",
+        "phase-4",
+        "user-story",
+        "verification"
+      ],
+      "milestone": "M3 — Rédaction sourcée vérifiée"
+    },
+    {
+      "title": "US-36 — Marqueurs de confiance pour l'humain dans la boucle",
+      "body": "> En tant que **consultant**, je veux voir d'un coup d'œil les phrases à faible confiance afin de valider d'abord ce qui est douteux. *L'IA propose, l'expert décide.*\n\n**Critères d'acceptation**\n- Les phrases à faible confiance portent un **code visuel** dans le rapport et dans l'interface.\n- Les seuils de confiance sont documentés et configurables.\n- Les exports Markdown et DOCX conservent ces marqueurs.\n- Le rapport affiche en tête un compteur : *n phrases à valider en priorité*.\n\n**Tâches**\n1. `generation: ajoute les marqueurs de confiance dans le rapport`\n2. `app: affiche les marqueurs dans l'interface`\n3. Préserver les marqueurs dans les exports\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "app",
+        "generation",
+        "phase-4",
+        "user-story"
+      ],
+      "milestone": "M3 — Rédaction sourcée vérifiée"
+    },
+    {
+      "title": "US-37 — Fichier d'audit de traçabilité",
+      "body": "> En tant que **vérificateur fiscal**, je veux retrouver pour chaque phrase du rapport son origine complète afin de contrôler la chaîne entière.\n\n**Critères d'acceptation**\n- Pour **chaque phrase** du rapport, le fichier d'audit conserve : la source, le passage cité, le **score de re-ranking**, le **verdict du vérificateur**, la **version du modèle** et la **version du prompt**.\n- Le format est lisible par machine (JSONL) et exportable pour un humain.\n- Le fichier d'audit est produit automatiquement à chaque exécution, dans `reports/audit/<dossier>_<horodatage>.jsonl`.\n- Un test vérifie que **toute phrase citée du rapport a une entrée d'audit**.\n\n**Tâches**\n1. `verification: définit le schéma du fichier d'audit`\n2. `verification: écrit l'audit à chaque étape du pipeline`\n3. Export lisible (tableau Markdown ou CSV)\n4. Test de complétude de l'audit\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "phase-4",
+        "user-story",
+        "verification"
+      ],
+      "milestone": "M3 — Rédaction sourcée vérifiée"
+    },
+    {
+      "title": "US-38 — Rapport de référence rédigé à la main",
+      "body": "> En tant que **jury**, je veux une référence humaine afin de pouvoir juger l'apport réel du système.\n\n**Critères d'acceptation**\n- Un rapport est rédigé **à la main, à deux**, sur le **dossier de test**.\n- Le **temps passé est chronométré et consigné**.\n- Idéalement, il est relu par un enseignant ou un intervenant Leyton, et la relecture est consignée.\n- Il respecte le même gabarit et la **même contrainte de longueur** que le rapport généré.\n\n**Tâches**\n1. Planifier le créneau de rédaction manuelle\n2. Rédiger et chronométrer\n3. `reports: ajoute le rapport de référence manuel + temps passé`\n4. Solliciter la relecture externe\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "eval",
+        "phase-5",
+        "user-story"
+      ],
+      "milestone": "M4 — Évaluation et comparaison"
+    },
+    {
+      "title": "US-39 — Grille de relecture en aveugle",
+      "body": "> En tant que **jury**, je veux une comparaison en aveugle afin que le jugement ne soit pas biaisé par la connaissance de l'origine du texte.\n\n**Critères d'acceptation**\n- Cinq critères notés de 1 à 5 : **pertinence de l'état de l'art · exactitude · traçabilité · clarté · adéquation aux attentes d'un contrôle fiscal**.\n- Les deux rapports sont notés **sans indiquer lequel est généré** (anonymisation vérifiée : pas de bandeau IA, pas de style distinctif résiduel).\n- **Au moins deux relecteurs extérieurs au groupe** notent les deux rapports.\n- Les notes, les écarts entre relecteurs et les commentaires sont consignés.\n\n**Tâches**\n1. `eval: rédige la grille de relecture (5 critères, 1-5)`\n2. Anonymiser les deux rapports\n3. Recruter et faire noter 2 relecteurs externes\n4. `reports: consolide les notes et les commentaires`\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "eval",
+        "phase-5",
+        "user-story"
+      ],
+      "milestone": "M4 — Évaluation et comparaison"
+    },
+    {
+      "title": "US-40 — Couverture des sources clés",
+      "body": "> En tant que **consultant**, je veux savoir quelle part des références indispensables le système retrouve afin de mesurer sa fiabilité de recherche.\n\n**Critères d'acceptation**\n- **10 à 15 références indispensables** du dossier de test sont établies **à la main**, avant toute exécution du système.\n- La part retrouvée par le système est mesurée (à `k` = 10, 20, 50), par configuration de re-ranking.\n- Les références manquées sont analysées une par une (cause probable).\n\n**Tâches**\n1. Établir la liste de référence à la main\n2. `eval: mesure la couverture des sources clés`\n3. Analyser les sources manquées\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "eval",
+        "phase-5",
+        "user-story"
+      ],
+      "milestone": "M4 — Évaluation et comparaison"
+    },
+    {
+      "title": "US-41 — Mesures de coût et de temps",
+      "body": "> En tant que **équipe**, je veux connaître le coût réel par rapport afin de répondre à la question « combien ça coûte » en soutenance.\n\n**Critères d'acceptation**\n- Sont mesurés : temps de génération de bout en bout, nombre d'appels LLM, nombre de jetons, **coût estimé en dollars par rapport**.\n- La comparaison au temps de rédaction manuelle est explicite.\n- Les mesures sont produites automatiquement par le pipeline, pas estimées après coup.\n\n**Tâches**\n1. `infra: instrumente le comptage de jetons et de coût`\n2. `reports: ajoute le tableau coût / temps`\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "eval",
+        "phase-5",
+        "user-story"
+      ],
+      "milestone": "M4 — Évaluation et comparaison"
+    },
+    {
+      "title": "US-42 — Rapport d'évaluation consolidé",
+      "body": "> En tant que **jury**, je veux un document unique rassemblant tous les chiffres afin de vérifier chaque affirmation de la soutenance.\n\n**Critères d'acceptation**\n- `reports/evaluation.md` couvre les **trois niveaux** du protocole, avec tableaux et graphiques.\n- La grille de notation et **tous les scripts de calcul** sont versionnés et re-exécutables.\n- Les résultats sont donnés sur **plusieurs graines**, avec intervalles de confiance quand c'est possible.\n- Le **jeu de test est resté intact** jusqu'à cette phase, et le document l'atteste.\n- Une section « analyse d'erreurs et limites » classe les défauts : **source hors sujet · verrou manqué · phrase non soutenue · dérive de style**, et dit ce que le système **ne sait pas faire**.\n- **Critère de sortie de la phase : chaque affirmation du type « ça marche mieux que X » renvoie à un chiffre de ce rapport.**\n\n**Tâches**\n1. `reports: assemble le rapport d'évaluation`\n2. Générer les figures par script (pas de capture d'écran)\n3. Rédiger la section limites et analyse d'erreurs\n4. Relecture croisée par un membre n'ayant pas produit les chiffres\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "doc",
+        "eval",
+        "phase-5",
+        "user-story"
+      ],
+      "milestone": "M4 — Évaluation et comparaison"
+    },
+    {
+      "title": "US-43 — Interface consultant",
+      "body": "> En tant que **consultant**, je veux une interface pour piloter la chaîne et relire le brouillon afin de rester décideur de bout en bout.\n\n**Critères d'acceptation** (Streamlit ou Gradio suffisent)\n- **Choix d'un dossier fictif** existant **ou dépôt de nouveaux documents**.\n- **Fiche projet extraite affichée et modifiable** par le consultant, les modifications étant reprises par la suite du pipeline.\n- **Liste des sources** avec : score de re-ranking, résumé, lien vers l'original, et boutons **accepter / rejeter** dont l'effet est pris en compte à la génération.\n- **Génération du rapport** puis **relecture** : chaque phrase est cliquable et montre **sa source, le passage et le verdict de vérification**.\n- **Export DOCX et PDF** du brouillon, avec la mention claire « **brouillon généré par IA, à valider** ».\n- L'application démarre avec une seule commande documentée.\n\n**Tâches**\n1. `app: squelette de l'application et sélection de dossier`\n2. `app: dépôt de nouveaux documents`\n3. `app: affiche et rend modifiable la fiche projet`\n4. `app: liste des sources avec scores, accepter / rejeter`\n5. `app: vue de relecture phrase par phrase (source, passage, verdict)`\n6. `app: export DOCX et PDF avec mention brouillon IA`\n7. Test manuel du parcours complet, consigné\n\n**Estimation : 13 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "app",
+        "phase-6",
+        "user-story"
+      ],
+      "milestone": "M5 — Interface et documentation"
+    },
+    {
+      "title": "US-44 — Démo de secours",
+      "body": "> En tant que **équipe en soutenance**, je veux une démo qui ne dépend ni du réseau ni des API afin qu'une panne ne coûte pas la note.\n\n**Critères d'acceptation**\n- Une **vidéo de 3 minutes** du parcours complet est enregistrée et stockée de façon accessible.\n- Des **sorties pré-calculées** (cache rempli, rapports générés, audit) permettent de faire tourner la démo **hors ligne**.\n- Le mode hors-ligne est **testé sur une machine déconnectée**.\n- La procédure de bascule vers le mode de secours est écrite et tient en 5 lignes.\n\n**Tâches**\n1. Remplir et figer le cache de démonstration\n2. Enregistrer la vidéo de 3 min\n3. `docs: procédure de démo de secours`\n4. Test réel hors réseau\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "app",
+        "phase-6",
+        "user-story"
+      ],
+      "milestone": "M5 — Interface et documentation"
+    },
+    {
+      "title": "US-45 — Documentation complète et installation en 3 commandes",
+      "body": "> En tant que **personne extérieure**, je veux installer et lancer le projet en moins de 10 minutes afin de reproduire la démo sans aide.\n\n**Critères d'acceptation**\n- `README.md` contient : équipe, problème, architecture, **installation en 3 commandes**, exemple d'exécution, résultats clés, usage de l'IA générative déclaré.\n- `docs/` contient : cadrage, architecture, **choix techniques et leurs justifications**, guide d'annotation, limites connues.\n- `reports/` contient : évaluation, expériences, rapport de comparaison au rapport manuel.\n- **L'installation est vérifiée sur une machine vierge** (ou un conteneur propre) par quelqu'un qui n'a pas écrit le code, en moins de 10 minutes.\n\n**Tâches**\n1. `docs: finalise le README (3 commandes, résultats clés)`\n2. `docs: ajoute les choix techniques et leurs justifications`\n3. `docs: ajoute les limites connues`\n4. Test d'installation sur machine vierge, chronométré et consigné\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "doc",
+        "phase-6",
+        "user-story"
+      ],
+      "milestone": "M5 — Interface et documentation"
+    },
+    {
+      "title": "US-46 — Qualité du code et du dépôt",
+      "body": "> En tant que **jury**, je veux un dépôt lisible et un historique parlant afin d'évaluer la qualité du travail et la contribution de chacun.\n\n**Critères d'acceptation**\n- Structure modulaire : `ingestion`, `search`, `rerank`, `generation`, `verification`, `app`. Fonctions courtes, types, docstrings.\n- Tests `pytest` sur les parties déterministes **et sur le format des sorties** ; CI simple (lint + tests) verte sur `main`.\n- Dépendances figées, `.env.example` à jour, `.gitignore` propre, **aucun gros fichier ni clé dans le dépôt** (modèles et données lourdes ailleurs + script de téléchargement).\n- **Un commit par tâche**, messages explicites, branches par fonctionnalité, relectures croisées. **Chacun commite sous son nom et régulièrement.**\n- Une relecture croisée du dépôt est faite par un membre **qui n'a pas écrit le code** relu.\n\n**Tâches**\n1. `chore: réorganise les modules et ajoute types et docstrings`\n2. `chore: complète les tests de format de sortie`\n3. Vérifier l'absence de secrets et de gros fichiers dans tout l'historique\n4. Script de téléchargement des modèles et des données lourdes\n5. Tour de relecture croisée du dépôt\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "infra",
+        "phase-6",
+        "user-story"
+      ],
+      "milestone": "M5 — Interface et documentation"
+    },
+    {
+      "title": "US-47 — Suivi des interventions Leyton et de la revue de mi-parcours",
+      "body": "> En tant que **encadrant**, je veux voir que les retours de l'entreprise ont été pris en compte afin d'évaluer la qualité des échanges.\n\n**Critères d'acceptation**\n- **3 questions précises** sont préparées avant chaque échange avec Leyton.\n- Les retours sont consignés dans `docs/retours_leyton.md`, avec **ce qui a été changé en conséquence** (lien vers le commit ou l'issue).\n- Les **dates de la revue de mi-parcours et de la soutenance** sont inscrites dans `README.md` et dans les milestones dès qu'elles sont communiquées en séance.\n\n**Tâches**\n1. Préparer les questions avant chaque intervention\n2. `docs: consigne les retours Leyton et les actions prises`\n3. Mettre à jour les dates des jalons dès communication\n\n**Estimation : 2 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P1-important",
+        "chore",
+        "needs-decision",
+        "phase-6",
+        "user-story"
+      ],
+      "milestone": "M7 — Soutenance et rendu"
+    },
+    {
+      "title": "US-48 — Gel des fonctionnalités (semaine du 11 au 17 janvier)",
+      "body": "> En tant que **équipe**, je veux un périmètre gelé afin de finir ce qui existe plutôt que de commencer ce qui manquera.\n\n**Critères d'acceptation**\n- À partir du **11 janvier**, **aucune nouvelle fonctionnalité** : seuls corrections de bugs, évaluation finale et documentation.\n- Toute idée nouvelle est versée dans une liste **« après le rendu »** (`docs/apres_rendu.md`) et non implémentée.\n- La **relecture croisée du dépôt** est faite par un membre n'ayant pas écrit le code concerné.\n- La **reproductibilité est vérifiée sur une machine vierge**.\n\n**Tâches**\n1. Annoncer le gel et fermer les issues hors périmètre\n2. Créer `docs/apres_rendu.md`\n3. Tour de relecture croisée\n4. Test de reproductibilité sur machine vierge\n\n**Estimation : 3 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "chore",
+        "phase-7",
+        "user-story"
+      ],
+      "milestone": "M6 — Gel du périmètre"
+    },
+    {
+      "title": "US-49 — Préparation de la soutenance",
+      "body": "> En tant que **équipe**, je veux une présentation de 15 à 20 minutes rodée afin de défendre chaque choix sans hésiter.\n\n**Critères d'acceptation**\n- Structure respectée (à adapter à la consigne) : **problème métier et enjeu CIR/CII (2 min) · solution, architecture et place de la brique ML (3 min) · démo en direct d'un dossier de bout en bout (5 min) · résultats : ablation, fiabilité des citations, comparaison au rapport manuel (4 min) · limites, éthique, suite possible (2 min)**.\n- **Au moins 3 répétitions chronométrées**, dont **une devant des personnes extérieures**.\n- Une **séance de questions-réponses piégeuses** est tenue et les réponses sont écrites.\n- **Chaque chiffre annoncé renvoie à `reports/evaluation.md`.**\n\n**Tâches**\n1. `docs: plan de la soutenance et répartition des prises de parole`\n2. Construire les slides (chiffres sourcés)\n3. Répétition 1 (interne), 2 (chronométrée), 3 (public externe)\n4. `docs: questions-réponses difficiles`\n\n**Estimation : 8 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "doc",
+        "phase-7",
+        "user-story"
+      ],
+      "milestone": "M7 — Soutenance et rendu"
+    },
+    {
+      "title": "US-50 — Préparation individuelle à la défense technique",
+      "body": "> En tant que **membre de l'équipe**, je veux pouvoir expliquer tout le code du groupe afin que ma contribution individuelle soit reconnue.\n\n**Critères d'acceptation**\n- Chaque membre sait répondre, sans notes, à : *pourquoi un cross-encoder plutôt que des embeddings · comment la fuite de données est évitée · que se passe-t-il si une source est fausse · quel est le coût par rapport · quelles sont les limites du kappa obtenu*.\n- Une fiche d'une page par module existe dans `docs/modules/`, rédigée par un membre **qui n'en est pas l'auteur principal**.\n- Un **test croisé** est tenu : chaque membre présente un module qu'il n'a pas écrit.\n- **Critère de sortie : chaque membre peut présenter n'importe quelle partie du projet sans notes.**\n\n**Tâches**\n1. Rédiger une fiche par module, en croisé\n2. Tenir la séance de test croisé\n3. `docs: fiches modules + questions types`\n\n**Estimation : 5 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "doc",
+        "phase-7",
+        "user-story"
+      ],
+      "milestone": "M7 — Soutenance et rendu"
+    },
+    {
+      "title": "US-51 — Rendu final",
+      "body": "> En tant que **encadrant**, je veux un rendu daté et complet afin d'évaluer exactement ce qui a été livré.\n\n**Critères d'acceptation**\n- Le tag Git **`v1.0`** est posé **avant la date limite du 25 janvier 2027**.\n- Le dépôt est accessible à l'encadrant.\n- Le **rapport final** et la **démo de secours** sont inclus dans le rendu.\n- La [checklist finale](#checklist-finale-de-rendu) est intégralement cochée dans une issue dédiée.\n\n**Tâches**\n1. Dérouler la checklist finale dans une issue\n2. `chore: pose le tag v1.0`\n3. Confirmer l'accès de l'encadrant\n4. Archiver la démo de secours avec le rendu\n\n**Estimation : 2 points**\n\n---\n### Definition of Done\n- [ ] Branche `feat/…` fusionnée dans `main` après relecture croisée\n- [ ] Au moins un test, ou une justification écrite de son absence\n- [ ] Docstrings et types sur les fonctions publiques\n- [ ] `README.md` ou `docs/` mis à jour\n- [ ] Aucune clé d'API ni donnée réelle commitée\n- [ ] Critères d'acceptation cochés par le binôme de relecture\n",
+      "labels": [
+        "P0-bloquant",
+        "chore",
+        "phase-7",
+        "user-story"
+      ],
+      "milestone": "M7 — Soutenance et rendu"
+    },
+    {
+      "title": "RISK-01 — Annotation trop lente",
+      "body": "**Risque** : Annotation trop lente\n\n**Signal d'alerte (déclencheur)** : moins de 150 paires au **12 déc**\n\n### Plan B\n- [ ] réduire à 300 paires\n- [ ] annoter à plusieurs en séance collective\n- [ ] compléter par des étiquettes faibles issues d'un LLM relues sur un échantillon\n\n**Stories liées** : US-20\n\n### Suivi\n- [ ] Signal d'alerte surveillé (qui, à quelle fréquence)\n- [ ] Plan B déclenché, ou risque écarté à la clôture\n",
+      "labels": [
+        "risk"
+      ],
+      "milestone": ""
+    },
+    {
+      "title": "RISK-02 — Cross-encoder qui ne bat pas BM25",
+      "body": "**Risque** : Cross-encoder qui ne bat pas BM25\n\n**Signal d'alerte (déclencheur)** : écart nul sur la validation\n\n### Plan B\n- [ ] tester l'hybride BM25 + embeddings\n- [ ] ajouter des négatifs difficiles\n- [ ] **documenter honnêtement le résultat** (c'est valorisé)\n\n**Stories liées** : US-24, US-25\n\n### Suivi\n- [ ] Signal d'alerte surveillé (qui, à quelle fréquence)\n- [ ] Plan B déclenché, ou risque écarté à la clôture\n",
+      "labels": [
+        "risk"
+      ],
+      "milestone": ""
+    },
+    {
+      "title": "RISK-03 — Quotas ou pannes des API de recherche",
+      "body": "**Risque** : Quotas ou pannes des API de recherche\n\n**Signal d'alerte (déclencheur)** : erreurs 429 ou 5xx\n\n### Plan B\n- [ ] cache disque dès le premier jour\n- [ ] corpus de candidats pré-téléchargé et figé pour la démo\n\n**Stories liées** : US-08, US-44\n\n### Suivi\n- [ ] Signal d'alerte surveillé (qui, à quelle fréquence)\n- [ ] Plan B déclenché, ou risque écarté à la clôture\n",
+      "labels": [
+        "risk"
+      ],
+      "milestone": ""
+    },
+    {
+      "title": "RISK-04 — Hallucinations persistantes",
+      "body": "**Risque** : Hallucinations persistantes\n\n**Signal d'alerte (déclencheur)** : références ou affirmations non soutenues\n\n### Plan B\n- [ ] rédaction section par section\n- [ ] extraits plus courts\n- [ ] NLI plus strict\n- [ ] suppression automatique des phrases non soutenues\n\n**Stories liées** : US-31, US-34\n\n### Suivi\n- [ ] Signal d'alerte surveillé (qui, à quelle fréquence)\n- [ ] Plan B déclenché, ou risque écarté à la clôture\n",
+      "labels": [
+        "risk"
+      ],
+      "milestone": ""
+    },
+    {
+      "title": "RISK-05 — Fuite de données",
+      "body": "**Risque** : Fuite de données\n\n**Signal d'alerte (déclencheur)** : scores trop beaux\n\n### Plan B\n- [ ] découpage par dossier\n- [ ] jeu de test scellé\n- [ ] vérification des doublons entre jeux\n\n**Stories liées** : US-22\n\n### Suivi\n- [ ] Signal d'alerte surveillé (qui, à quelle fréquence)\n- [ ] Plan B déclenché, ou risque écarté à la clôture\n",
+      "labels": [
+        "risk"
+      ],
+      "milestone": ""
+    },
+    {
+      "title": "RISK-06 — Coût ou temps d'appel LLM",
+      "body": "**Risque** : Coût ou temps d'appel LLM\n\n**Signal d'alerte (déclencheur)** : budget qui dérape\n\n### Plan B\n- [ ] plafond de dépenses\n- [ ] cache\n- [ ] petit modèle pour l'extraction\n- [ ] gros modèle seulement pour la rédaction finale\n\n**Stories liées** : US-09, US-41\n\n### Suivi\n- [ ] Signal d'alerte surveillé (qui, à quelle fréquence)\n- [ ] Plan B déclenché, ou risque écarté à la clôture\n",
+      "labels": [
+        "risk"
+      ],
+      "milestone": ""
+    },
+    {
+      "title": "RISK-07 — Membre indisponible",
+      "body": "**Risque** : Membre indisponible\n\n**Signal d'alerte (déclencheur)** : tâche bloquée\n\n### Plan B\n- [ ] binômes de relecture\n- [ ] documentation courte de chaque module\n\n**Stories liées** : US-04, US-50\n\n### Suivi\n- [ ] Signal d'alerte surveillé (qui, à quelle fréquence)\n- [ ] Plan B déclenché, ou risque écarté à la clôture\n",
+      "labels": [
+        "risk"
+      ],
+      "milestone": ""
+    },
+    {
+      "title": "RISK-08 — Dérive du périmètre",
+      "body": "**Risque** : Dérive du périmètre\n\n**Signal d'alerte (déclencheur)** : nouvelles idées après le **11 janvier**\n\n### Plan B\n- [ ] gel des fonctionnalités\n- [ ] liste « après le rendu »\n\n**Stories liées** : US-48\n\n### Suivi\n- [ ] Signal d'alerte surveillé (qui, à quelle fréquence)\n- [ ] Plan B déclenché, ou risque écarté à la clôture\n",
+      "labels": [
+        "risk"
+      ],
+      "milestone": ""
+    },
+    {
+      "title": "RISK-09 — Confidentialité",
+      "body": "**Risque** : Confidentialité\n\n**Signal d'alerte (déclencheur)** : document réel ou personnel dans le dépôt\n\n### Plan B\n- [ ] uniquement des données fictives ou anonymisées\n- [ ] relecture avant chaque publication\n\n**Stories liées** : US-06, US-46\n\n### Suivi\n- [ ] Signal d'alerte surveillé (qui, à quelle fréquence)\n- [ ] Plan B déclenché, ou risque écarté à la clôture\n",
+      "labels": [
+        "risk"
+      ],
+      "milestone": ""
+    },
+    {
+      "title": "RISK-10 — Respect des sources",
+      "body": "**Risque** : Respect des sources\n\n**Signal d'alerte (déclencheur)** : non-respect des conditions d'utilisation\n\n### Plan B\n- [ ] n'utiliser que des API ouvertes\n- [ ] respecter quotas et licences\n- [ ] citer systématiquement\n\n**Stories liées** : US-07, US-08\n\n### Suivi\n- [ ] Signal d'alerte surveillé (qui, à quelle fréquence)\n- [ ] Plan B déclenché, ou risque écarté à la clôture\n",
+      "labels": [
+        "risk"
+      ],
+      "milestone": ""
+    }
+  ]
+}
