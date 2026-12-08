@@ -1,0 +1,9 @@
+D1 — observations du scénario fictif
+
+Aucune donnée image n'est incluse. Les lots, reflets, fissures et variations d'éclairage décrivent un scénario d'étude inventé; ils ne constituent pas des observations d'usine.
+
+Deux questions ouvertes :
+- La détection tient-elle lorsqu'un lot et l'éclairage changent simultanément?
+- La réduction des faux négatifs accroît-elle les faux rejets ou la latence?
+
+Mesures et réponses : non disponibles.

@@ -1,0 +1,17 @@
+.env
+.venv/
+__pycache__/
+*.py[cod]
+.pytest_cache/
+.cache/
+.coverage
+htmlcov/
+*.ckpt
+
+# Keep only reviewed, fictional sample data in version control.
+data/private/
+data/raw/
+models/
+*.pt
+*.onnx
+*.safetensors
