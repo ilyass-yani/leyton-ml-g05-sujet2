@@ -1,0 +1,11 @@
+D4 — protocole de test provisoire
+
+Ce fichier fait partie du brouillon de scénario déjà consulté et n'est pas un protocole scellé.
+
+Ne pas utiliser ces questions pour entraîner ou régler le modèle. Après le gel du pipeline, remplacer l'ensemble du dossier par un scénario préparé indépendamment, puis consigner sa version, son empreinte et les personnes ayant accès.
+
+Questions de test pressenties, à ne pas traiter comme labels :
+- Le modèle sépare-t-il une variation nominale de trajectoire d'une dérive?
+- S'abstient-il face à une géométrie qu'il n'a pas rencontrée?
+
+Aucun résultat synthétique ou réel n'est fourni.

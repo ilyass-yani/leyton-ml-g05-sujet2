@@ -1,0 +1,9 @@
+D2 — observations du scénario fictif
+
+Aucun panneau, capteur ni résultat de cure n'est fourni. Le cas est entièrement synthétique.
+
+Deux questions ouvertes :
+- Les capteurs de surface apportent-ils assez d'information sur l'état interne?
+- Le changement de géométrie invalide-t-il l'estimation, et comment détecter un cas hors domaine?
+
+Mesures et réponses : non disponibles.

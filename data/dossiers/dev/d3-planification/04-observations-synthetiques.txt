@@ -1,0 +1,9 @@
+D3 — observations du scénario fictif
+
+Aucun ordre de fabrication ou historique machine réel n'est inclus. Les perturbations sont hypothétiques.
+
+Deux questions ouvertes :
+- Quel compromis entre retards extrêmes, taux d'ordres à l'heure et temps de calcul est acceptable?
+- Une réparation locale après panne conserve-t-elle la faisabilité sans pénaliser toujours les mêmes ordres?
+
+Mesures et réponses : non disponibles.
