@@ -1,5 +1,18 @@
 # Contribuer
 
+## Avancer une carte
+
+Le backlog est dans `docs/plan/issues.tex`, l'état de chaque carte dans `docs/avancement.md`.
+
+1. **Valider la carte avant de coder** : relire ses critères d'acceptation et ses tâches, les corriger si besoin,
+   puis passer son statut à **Validée** dans `docs/avancement.md`.
+2. **Une branche par tâche**, partie de `main` à jour (`domaine/tache`, par exemple `ml/fine-tuning`).
+3. **Coder avec les tests** hors ligne du nouveau comportement.
+4. **Dans la même PR** : mettre à jour la ligne de la carte (**En cours** ou **Terminée**, date, PR) et ajouter
+   une ligne au journal de `docs/avancement.md`.
+5. **Relecture par un autre membre** avant la fusion. Une carte est **Terminée** quand toutes ses tâches sont
+   fusionnées et ses critères vérifiés devant un autre membre.
+
 ## Changements
 
 - Créer une branche courte par sujet, par exemple `docs/phase-0-1` ou `search/cache`.

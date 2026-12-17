@@ -34,6 +34,9 @@ Les appels en ligne dépendent de la disponibilité et des quotas des fournisseu
 
 ## Organisation
 
+**Avant de contribuer** : lire `CONTRIBUTING.md` (processus « Avancer une carte ») et `docs/avancement.md`
+(état des cartes). Plan de travail et backlog : `docs/plan/`.
+
 - `docs/cadrage.md` : besoin, périmètre et critères métier.
 - `docs/architecture.md` : parcours cible, composants et points de contrôle.
 - `docs/sources.md` : comparaison initiale des services bibliographiques et limites d'accès.
