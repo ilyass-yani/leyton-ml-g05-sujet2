@@ -1,0 +1,643 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{bleu}{RGB}{31,78,121}
+\definecolor{gris}{RGB}{110,110,110}
+\definecolor{fond}{RGB}{235,242,250}
+
+\setlist{itemsep=1pt,topsep=2pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{4pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+% En-tête d'une carte : \carte{identifiant}{titre}{priorité}
+\newcommand{\carte}[3]{%
+  \par\bigskip\noindent
+  {\large\textbf{\textcolor{bleu}{#1}}\enspace\textbf{#2}}\hfill\colorbox{fond}{\small\textsf{#3}}%
+  \par\nopagebreak\smallskip}
+% Phrase de la story : \entantque{qui}{je veux}{afin de}
+\newcommand{\entantque}[3]{%
+  \begin{quote}\textbf{En tant que} #1,\\\textbf{je veux} #2,\\\textbf{afin de} #3.\end{quote}}
+\newcommand{\criteres}{\textbf{Critères d'acceptation}}
+\newcommand{\taches}{\textbf{Tâches} \textcolor{gris}{\small(sous-issues)}}
+% Pied de carte : \necessite{dépendances}
+\newcommand{\necessite}[1]{%
+  {\small\textcolor{gris}{Nécessite : #1\hfill Référent : \makebox[3.5cm]{\dotfill}}}\par}
+
+\title{\textcolor{bleu}{\textbf{Projet Leyton, sujet 2 : backlog}}\\[4pt]
+\large User stories, tâches et enablers du tableau kanban}
+\author{Groupe G05 (5 membres)}
+\date{17 décembre 2026 \quad--\quad à relire et à répartir ensemble}
+
+\begin{document}
+\maketitle
+
+\section*{Mode d'emploi}
+
+\begin{itemize}
+  \item \textbf{Deux utilisateurs finaux} : le \textbf{client} (l'entreprise qui dépose ses
+        documents R\&D) et le \textbf{consultant} Leyton (il relit, corrige, valide et exporte).
+        Les stories sont écrites de leur point de vue, jamais de celui de l'équipe.
+  \item \textbf{Une carte du tableau = une user story} (US) ou un \textbf{enabler} (EN). Un enabler
+        est un travail technique nécessaire qui ne sert pas un utilisateur en particulier
+        (organisation, jeu d'évaluation, soutenance) : il n'a donc pas de \og en tant que \fg.
+  \item \textbf{Les tâches sont des sous-issues} de leur carte, chacune assignée à une personne et
+        faite dans sa propre branche. La carte passe en \og Terminé \fg{} quand toutes ses tâches
+        sont fusionnées et ses critères d'acceptation vérifiés.
+  \item \textbf{Priorité MoSCoW} : \textsf{Must} (sans elle, le projet échoue), \textsf{Should}
+        (on la fait sauf manque de temps), \textsf{Could} (si on est en avance). Chaque semaine,
+        on prend les cartes les plus prioritaires dont les cartes \og Nécessite \fg{} sont
+        terminées. En cas de retard, on coupe les \textsf{Could}, puis les \textsf{Should},
+        jamais un \textsf{Must}.
+  \item \textbf{Référent} : la personne qui suit la carte jusqu'au bout. Le plan de travail
+        regroupe les cartes en 5 lots, un par membre, à choisir en réunion. Seule contrainte : le
+        référent du jeu d'évaluation (EN-04) n'est pas celui de la brique ML (US-10), sinon on
+        règle le modèle sur le test sans le vouloir.
+  \item Les cartes marquées \textbf{(réponse Leyton)} changent si Leyton veut un rapport rédigé
+        plutôt qu'un brouillon extractif.
+\end{itemize}
+
+\subsection*{Définition de fini (commune à toutes les cartes)}
+\begin{itemize}
+  \item les critères d'acceptation sont vérifiés, devant un autre membre ;
+  \item des tests hors ligne couvrent le nouveau comportement, avec la méthode commune (réponses
+        d'API enregistrées, voir US-05), et la CI est au vert sur la PR ;
+  \item chaque PR a été relue et approuvée par un autre membre ;
+  \item la documentation touchée est à jour ;
+  \item aucune clé d'API ni donnée client réelle dans le dépôt.
+\end{itemize}
+
+\section*{Vue d'ensemble}
+
+\begin{tabularx}{\linewidth}{@{}llLl@{}}
+\toprule
+\textbf{Carte} & \textbf{Épopée} & \textbf{Titre} & \textbf{Priorité} \\
+\midrule
+US-01 & Dépôt          & Déposer ses documents                            & Must \\
+US-02 & Dépôt          & Être prévenu d'un document illisible             & Must \\
+US-03 & Dépôt          & Suivre l'avancement de son dossier               & Should \\
+US-04 & Compréhension  & Vérifier ce que l'outil a compris du projet      & Must \\
+US-05 & Recherche      & Chercher dans des bases scientifiques reconnues  & Must \\
+US-06 & Recherche      & Aucune source postérieure au projet              & Must \\
+US-07 & Recherche      & Aucune référence inexistante                     & Must \\
+US-08 & Recherche      & Voir aussi les brevets antérieurs                & Should \\
+US-09 & Recherche      & Élargir la recherche quand elle donne trop peu   & Should \\
+US-10 & Sélection      & Les sources les plus proches du verrou en tête   & Must \\
+US-11 & Sélection      & Des corrections qui servent aux dossiers suivants & Should \\
+US-12 & Rapport        & Un brouillon qui suit la trame CIR               & Must \\
+US-13 & Rapport        & Des points de différence proposés                & Should \\
+US-14 & Rapport        & Une alerte sur les extraits mal choisis          & Could \\
+US-15 & Relecture      & Voir les dossiers à relire                       & Should \\
+US-16 & Relecture      & Remonter d'une phrase à sa source                & Must \\
+US-17 & Relecture      & Retirer ou ajouter une source                    & Must \\
+US-18 & Relecture      & Modifier puis valider le rapport                 & Must \\
+US-19 & Relecture      & Retrouver les versions précédentes               & Should \\
+US-20 & Export         & Exporter le rapport en Word                      & Must \\
+\midrule
+EN-01 & --- & Mettre en place le travail d'équipe                     & Must \\
+EN-02 & --- & Poser les questions à Leyton et à l'encadrant           & Must \\
+EN-03 & --- & Fusionner la phase 2                                    & Must \\
+EN-04 & --- & Jeu d'évaluation scellé                                 & Must \\
+EN-05 & --- & Mesure : script d'évaluation et score BM25              & Must \\
+EN-06 & --- & Comparaison avec un rapport écrit à la main             & Must \\
+EN-07 & --- & Tests de bout en bout                                   & Should \\
+EN-08 & --- & Documentation                                           & Must \\
+EN-09 & --- & Soutenance                                              & Must \\
+EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
+\bottomrule
+\end{tabularx}
+
+% ===========================================================================
+\section*{Épopée 1 : Dépôt \quad\textcolor{gris}{\normalsize(client)}}
+
+\carte{US-01}{Déposer ses documents}{Must}
+\entantque{client}{déposer tous mes documents R\&D (PDF, Word) au même endroit}
+  {ne plus envoyer les pièces une à une par email}
+\criteres
+\begin{itemize}
+  \item les fichiers PDF et DOCX sont acceptés, plusieurs à la fois ;
+  \item la liste des documents déposés s'affiche ;
+  \item un format non pris en charge est refusé avec un message qui le nomme.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item squelette de l'application FastAPI + Jinja2 + HTMX, avec un test de route ;
+  \item page de dépôt ;
+  \item rangement des fichiers par dossier client.
+\end{itemize}
+\necessite{---}
+
+\carte{US-02}{Être prévenu d'un document illisible}{Must}
+\entantque{client}{être prévenu quand un de mes documents ne peut pas être lu}
+  {le remplacer plutôt que de recevoir un rapport incomplet sans le savoir}
+\criteres
+\begin{itemize}
+  \item un PDF scanné sans texte donne un message clair qui nomme le document ;
+  \item le dossier n'est jamais traité en silence avec un texte vide.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item échec explicite dans \texttt{src/ingestion/documents.py} (aujourd'hui :
+        \texttt{extract\_text() or ""}), avec un test ;
+  \item affichage du message dans la vue client.
+\end{itemize}
+\necessite{US-01, EN-03}
+
+\carte{US-03}{Suivre l'avancement de son dossier}{Should}
+\entantque{client}{voir où en est le traitement de mon dossier}
+  {savoir quand mon consultant pourra le relire}
+\criteres
+\begin{itemize}
+  \item les étapes s'affichent : déposé, analysé, sources trouvées, rapport prêt, validé ;
+  \item l'affichage se met à jour sans recharger la page.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item lire l'étape courante dans l'état LangGraph (EN-10) ;
+  \item rafraîchissement HTMX de la page de suivi.
+\end{itemize}
+\necessite{US-01, EN-10}
+
+% ===========================================================================
+\section*{Épopée 2 : Compréhension du projet \quad\textcolor{gris}{\normalsize(consultant)}}
+
+\carte{US-04}{Vérifier ce que l'outil a compris du projet}{Must}
+\entantque{consultant}{voir un résumé du projet du client (objectif, verrou, mots-clés, date de
+  début), chaque élément relié à son document et à sa page}
+  {vérifier que l'outil a bien compris avant de lancer la recherche}
+\criteres
+\begin{itemize}
+  \item chaque élément affiche le document et la page d'où il vient ;
+  \item un élément introuvable reste vide et marqué, jamais deviné ;
+  \item le consultant peut corriger la date de début (elle sert au filtre d'antériorité, US-06) ;
+  \item le consultant peut corriger ou réécrire le verrou et les mots-clés : les règles proposent,
+        le consultant tranche ; c'est la version validée qui part à la recherche (US-05) et au
+        reranker (US-10).
+\end{itemize}
+\taches
+\begin{itemize}
+  \item extraction du profil par règles et entités, sans LLM \textbf{(réponse Leyton)} ;
+  \item écran de vérification et de correction du profil dans la vue consultant.
+\end{itemize}
+\necessite{EN-10}
+
+% ===========================================================================
+\section*{Épopée 3 : Recherche de sources \quad\textcolor{gris}{\normalsize(consultant)}}
+
+\carte{US-05}{Chercher dans des bases scientifiques reconnues}{Must}
+\entantque{consultant}{que l'outil cherche lui-même des publications dans des bases scientifiques
+  reconnues}
+  {partir d'un état de l'art vérifiable et non d'une recherche web quelconque}
+\criteres
+\begin{itemize}
+  \item la recherche interroge au moins OpenAlex et Semantic Scholar, puis arXiv et HAL ;
+  \item les doublons (même DOI) sont fusionnés ;
+  \item une base en panne n'arrête pas la recherche : elle est signalée et les autres continuent ;
+  \item chaque base renvoie la Source normalisée d'EN-10, quelle que soit son API.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item règle \og profil validé $\rightarrow$ requêtes \fg{} écrite dans \texttt{docs/} : combien de
+        requêtes, à partir de quels champs du profil, et la syntaxe propre à chaque base (OpenAlex,
+        Semantic Scholar, arXiv et HAL n'ont pas les mêmes opérateurs) ;
+  \item limites et quotas de chaque API revérifiés le jour où on écrit son client ;
+  \item passer le pipeline sous LangGraph, avec les mêmes sorties qu'avant ;
+  \item un nœud par base, en parallèle, puis fusion et déduplication ;
+  \item tests hors ligne : réponses d'API enregistrées en fichiers JSON et rejouées avec
+        \texttt{unittest.mock}, par une fixture commune écrite avec le premier connecteur et
+        réutilisée par tous les autres ; cache des réponses.
+\end{itemize}
+\necessite{EN-10}
+
+\carte{US-06}{Aucune source postérieure au projet}{Must}
+\entantque{consultant}{qu'aucune source publiée après le début du projet ne me soit proposée}
+  {que l'état de l'art reste recevable en cas de contrôle fiscal}
+\criteres
+\begin{itemize}
+  \item toute source datée après la date de début du projet est écartée ;
+  \item une source sans date est signalée, jamais retenue en silence.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item filtre d'antériorité dans le pipeline, avec un test.
+\end{itemize}
+\necessite{US-04, US-05}
+
+\carte{US-07}{Aucune référence inexistante}{Must}
+\entantque{consultant}{que chaque DOI cité soit vérifié auprès d'un registre officiel}
+  {ne jamais présenter au client une référence inventée}
+\criteres
+\begin{itemize}
+  \item chaque DOI cité est vérifié auprès de Crossref (titre et année comparés) ;
+  \item un DOI inconnu ou incohérent est signalé et n'est jamais cité.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item vérification Crossref avec cache, et test sur un DOI inventé.
+\end{itemize}
+\necessite{US-05}
+
+\carte{US-08}{Voir aussi les brevets antérieurs}{Should}
+\entantque{consultant}{voir aussi les brevets antérieurs proches du projet}
+  {couvrir l'état de l'art industriel, pas seulement académique}
+\criteres
+\begin{itemize}
+  \item chaque brevet affiche son numéro, son titre, sa date, son résumé et un lien Espacenet,
+        dans la même Source normalisée que les articles (EN-10) ;
+  \item le filtre d'antériorité (US-06) s'applique aussi aux brevets.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item connecteur EPO OPS (OAuth2), résultats normalisés, test hors ligne ;
+  \item nœud brevets dans le graphe de recherche.
+\end{itemize}
+\necessite{US-05}
+
+\carte{US-09}{Élargir la recherche quand elle donne trop peu}{Should}
+\entantque{consultant}{que l'outil élargisse la recherche quand il trouve trop peu de sources
+  pertinentes}
+  {ne pas recevoir un état de l'art presque vide}
+\criteres
+\begin{itemize}
+  \item sous un seuil de sources retenues, l'outil relance avec d'autres requêtes ;
+  \item le nombre de relances est limité, et la relance est indiquée au consultant.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item boucle de relance dans le graphe LangGraph, avec un test.
+\end{itemize}
+\necessite{US-10}
+
+% ===========================================================================
+\section*{Épopée 4 : Sélection des sources \quad\textcolor{gris}{\normalsize(consultant, brique ML)}}
+
+\carte{US-10}{Les sources les plus proches du verrou en tête}{Must}
+\entantque{consultant}{que les sources les plus proches du verrou du projet arrivent en tête}
+  {ne pas trier moi-même des centaines d'articles}
+\criteres
+\begin{itemize}
+  \item chaque source retenue affiche son score et le passage qui le justifie ;
+  \item l'entrée du reranker est figée avant l'entraînement : côté projet, le verrou validé par le
+        consultant (US-04) et les mots-clés ; côté source, le titre et le résumé ;
+  \item seuil écrit avant toute mesure : sur le jeu scellé (au moins 10 dossiers), le reranker
+        fine-tuné gagne au moins 5 points de nDCG@10 sur BM25, avec un intervalle de confiance
+        (bootstrap sur les dossiers) ; Recall@10 est aussi noté ;
+  \item le reranker fine-tuné est aussi comparé au même modèle \textbf{sans} fine-tuning, pour
+        montrer ce que l'entraînement apporte ;
+  \item si le seuil n'est pas atteint, le résultat négatif est noté tel quel et expliqué
+        (EN-08), sans réglage après coup sur le jeu scellé ;
+  \item le classement tourne sur un ordinateur sans GPU, en un temps mesuré et noté.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item données d'entraînement : paires (requête, passage pertinent ou non) tirées de LitSearch
+        et unarXive\_citrec, par un script reproductible ; négatifs difficiles = premiers résultats
+        BM25 non pertinents ;
+  \item écart de domaine (données d'entraînement en anglais, au format \og requête $\rightarrow$
+        article \fg ; dossiers en français, au format \og notes internes $\rightarrow$ article \fg) :
+        mesurer d'abord le modèle sans fine-tuning sur le dossier pilote ; si l'écart est trop
+        grand, ajouter des paires en français tirées de HAL ;
+  \item fine-tuning de \texttt{BAAI/bge-reranker-v2-m3} sur Colab ou Kaggle, modèle gardé hors du
+        dépôt ;
+  \item branchement dans le pipeline, avec le choix BM25 ou reranker ;
+  \item version ONNX int8 si le classement est trop lent ;
+  \item mesure finale sur le jeu scellé, une seule fois, notée dans \texttt{docs/}.
+\end{itemize}
+\necessite{US-05, EN-04, EN-05}
+
+\carte{US-11}{Des corrections qui servent aux dossiers suivants}{Should}
+\entantque{consultant}{que mes corrections de sources servent à améliorer les classements
+  suivants}
+  {ne pas corriger les mêmes erreurs à chaque dossier}
+\criteres
+\begin{itemize}
+  \item chaque correction est enregistrée (dossier, source, retrait ou ajout, date) dans la base
+        SQLite unique (EN-10) ;
+  \item les corrections s'exportent en paires d'entraînement pour le reranker.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item enregistrement des corrections ;
+  \item export en paires d'entraînement ;
+  \item si le temps le permet : un réentraînement, mesuré avant et après.
+\end{itemize}
+\necessite{US-17, EN-10}
+
+% ===========================================================================
+\section*{Épopée 5 : Rapport \quad\textcolor{gris}{\normalsize(consultant)}}
+
+\carte{US-12}{Un brouillon qui suit la trame CIR}{Must}
+\entantque{consultant}{recevoir un brouillon de rapport qui suit la trame du guide CIR 2025}
+  {partir d'une structure conforme au lieu d'une page blanche}
+\criteres
+\begin{itemize}
+  \item une partie par rubrique du guide CIR 2025 ;
+  \item chaque phrase vient d'un document du client (avec la page) ou d'une source retenue ;
+  \item une case sans source reste vide et marquée \og à compléter par le consultant \fg.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item \texttt{docs/trame\_cir.md}, à partir du guide CIR 2025 : pour chaque rubrique, quelles
+        données la remplissent, dans quel ordre, et la règle exacte de la case vide ;
+  \item gabarits Jinja2, un par rubrique, déduits de la trame \textbf{(réponse Leyton)} ;
+  \item choix des phrases à extraire : BM25 d'abord, puis le reranker (US-10) ;
+  \item test : aucune phrase du rapport généré sans identifiant de source (le type
+        \texttt{ReportSentence} d'EN-10 l'impose).
+\end{itemize}
+\necessite{US-04, US-06, EN-10}
+
+\carte{US-13}{Des points de différence proposés}{Should}
+\entantque{consultant}{que l'outil me propose les notions présentes chez le client et absentes
+  des sources retenues}
+  {repérer plus vite en quoi le projet va plus loin que l'existant}
+\criteres
+\begin{itemize}
+  \item les notions sont présentées comme \og points de différence possibles \fg, jamais
+        affirmées ;
+  \item chacune est reliée au passage du client d'où elle vient ;
+  \item le consultant confirme ou rejette chaque point.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item calcul des notions du client absentes des sources retenues ;
+  \item affichage et confirmation dans la vue consultant.
+\end{itemize}
+\necessite{US-12}
+
+\carte{US-14}{Une alerte sur les extraits mal choisis}{Could}
+\entantque{consultant}{être alerté quand un extrait ne soutient pas vraiment la phrase qu'il
+  illustre}
+  {le corriger avant de valider}
+\criteres
+\begin{itemize}
+  \item l'alerte s'affiche sur la phrase concernée ;
+  \item la précision et le rappel des alertes sont mesurés (métriques ALCE).
+\end{itemize}
+\taches
+\begin{itemize}
+  \item vérificateur NLI entraîné sur SciFact ;
+  \item mesure et affichage des alertes.
+\end{itemize}
+\necessite{US-12, US-16}
+
+% ===========================================================================
+\section*{Épopée 6 : Relecture et validation \quad\textcolor{gris}{\normalsize(consultant)}}
+
+\carte{US-15}{Voir les dossiers à relire}{Should}
+\entantque{consultant}{voir la liste de mes dossiers avec leur état}
+  {savoir lesquels sont prêts à relire}
+\criteres
+\begin{itemize}
+  \item chaque dossier affiche le client, la date de dépôt et l'étape en cours ;
+  \item un clic ouvre le rapport du dossier.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item page liste des dossiers dans la vue consultant.
+\end{itemize}
+\necessite{US-01}
+
+\carte{US-16}{Remonter d'une phrase à sa source}{Must}
+\entantque{consultant}{cliquer sur une phrase du rapport et voir d'où elle vient}
+  {vérifier qu'aucune référence n'est inventée avant de valider le dossier}
+\criteres
+\begin{itemize}
+  \item une phrase tirée d'un document client affiche le document et la page ;
+  \item une phrase tirée d'une publication affiche les auteurs, l'année, le DOI et le passage
+        exact ;
+  \item le rapport et les sources sont affichés côte à côte.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item garder avec chaque phrase du rapport sa source, son passage et ses positions dans le
+        texte (\texttt{ReportSentence} et \texttt{Passage} d'EN-10) ;
+  \item vue consultant : rapport et sources côte à côte, clic sur une phrase $\rightarrow$ sa
+        source.
+\end{itemize}
+\necessite{US-12, US-15}
+
+\carte{US-17}{Retirer ou ajouter une source}{Must}
+\entantque{consultant}{retirer une source proposée ou en ajouter une par son DOI}
+  {que ma décision prime toujours sur celle de l'outil}
+\criteres
+\begin{itemize}
+  \item retirer une source retire aussi ses phrases (la case redevient \og à compléter \fg) ;
+  \item une source ajoutée par DOI est d'abord vérifiée (US-07) ;
+  \item chaque correction est enregistrée (US-11).
+\end{itemize}
+\taches
+\begin{itemize}
+  \item actions retirer et ajouter dans la vue consultant ;
+  \item mise à jour du rapport après une correction.
+\end{itemize}
+\necessite{US-07, US-16}
+
+\carte{US-18}{Modifier puis valider le rapport}{Must}
+\entantque{consultant}{modifier le texte du rapport puis le valider}
+  {que rien ne parte chez le client sans mon accord}
+\criteres
+\begin{itemize}
+  \item le consultant modifie le texte directement dans la vue consultant ;
+  \item le traitement attend sa validation explicite avant de marquer le rapport \og validé \fg.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item pause \texttt{interrupt} de LangGraph jusqu'à la validation, puis reprise ;
+  \item édition du texte dans la vue consultant.
+\end{itemize}
+\necessite{US-16}
+
+\carte{US-19}{Retrouver les versions précédentes}{Should}
+\entantque{consultant}{retrouver les versions précédentes d'un rapport}
+  {revenir en arrière ou montrer ce qui a changé}
+\criteres
+\begin{itemize}
+  \item chaque correction ou validation crée une version datée ;
+  \item une ancienne version s'affiche et peut être restaurée.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item versions par le checkpointer SQLite de LangGraph ;
+  \item page historique dans la vue consultant.
+\end{itemize}
+\necessite{US-18}
+
+% ===========================================================================
+\section*{Épopée 7 : Export \quad\textcolor{gris}{\normalsize(consultant)}}
+
+\carte{US-20}{Exporter le rapport en Word}{Must}
+\entantque{consultant}{exporter le rapport en Word avec sa bibliographie}
+  {le transmettre au client et le retravailler dans mes outils habituels}
+\criteres
+\begin{itemize}
+  \item le fichier DOCX garde la structure et contient la bibliographie (auteurs, année, titre,
+        DOI) ;
+  \item un rapport non validé est marqué \og brouillon \fg{} dans le fichier.
+\end{itemize}
+\taches
+\begin{itemize}
+  \item reprendre l'export \texttt{python-docx} de la phase 2 depuis la vue consultant.
+\end{itemize}
+\necessite{US-18}
+
+% ===========================================================================
+\section*{Won't : écarté pour ce projet}
+\begin{itemize}
+  \item \textbf{En tant que client, recevoir un rapport entièrement rédigé par une IA}
+        \textbf{(réponse Leyton)} : écarté par la décision \og pas de LLM \fg{} (risque de
+        références inventées).
+  \item \textbf{En tant que client, modifier le rapport} : la décision du consultant prime.
+  \item \textbf{En tant que consultant, chercher sur tout le web} : sources non vérifiables.
+  \item \textbf{Comptes utilisateurs et authentification} : hors périmètre assumé. Pour la démo,
+        un sélecteur de rôle (client ou consultant) choisit la vue ; la vue client ne permet
+        jamais de modifier le rapport.
+\end{itemize}
+
+% ===========================================================================
+\section*{Enablers \quad\textcolor{gris}{\normalsize(travail technique, sans \og en tant que \fg)}}
+
+\carte{EN-01}{Mettre en place le travail d'équipe}{Must}
+\criteres
+\begin{itemize}
+  \item le tableau GitHub Projects existe, avec les champs Priorité et Épopée, et contient toutes
+        les cartes de ce document ;
+  \item un push direct sur \texttt{main} est refusé, et une PR demande une approbation ;
+  \item la CI (ruff et tests, déjà écrite dans la branche phase 2) tourne sur chaque PR et doit être
+        au vert pour fusionner ;
+  \item les comptes d'API sont créés (OpenAlex, Semantic Scholar, CORE, EPO OPS : qui, sous quel
+        compte), leurs variables sont dans \texttt{.env.example}, et chacun garde ses clés en local ;
+  \item l'accès à Colab ou Kaggle est testé avant le 29/12 (sinon le fine-tuning n'a pas de
+        machine) ;
+  \item le groupe est inscrit dans le Google Sheet et l'encadrant est invité sur le dépôt.
+\end{itemize}
+\necessite{---}
+
+\carte{EN-02}{Poser les questions à Leyton et à l'encadrant}{Must}
+\criteres
+\begin{itemize}
+  \item les questions du plan sont envoyées cette semaine, et les réponses notées dans
+        \texttt{docs/journal.md} ;
+  \item on n'attend pas les réponses pour coder : le chemin extractif avance sans elles ;
+  \item les cartes marquées \textbf{(réponse Leyton)} sont mises à jour selon la réponse.
+\end{itemize}
+\necessite{---}
+
+\carte{EN-03}{Fusionner la phase 2}{Must}
+\criteres
+\begin{itemize}
+  \item \texttt{feat/phase-2-pipeline} est relue et fusionnée dans \texttt{main}, tests au vert ;
+  \item le code LLM est retiré (\texttt{src/llm/}, \texttt{llm\_profile.py},
+        \texttt{LLMReportWriter}, \texttt{src/prompts/}, options \texttt{--extractor llm} et
+        \texttt{--writer llm}) \textbf{(réponse Leyton)}.
+\end{itemize}
+\necessite{EN-01}
+
+\carte{EN-04}{Jeu d'évaluation scellé}{Must}
+\criteres
+\begin{itemize}
+  \item 10 à 15 dossiers complets : vrai article (HAL de préférence, CC-BY, 2022--2025, au moins
+        20 références avec DOI), faux documents internes en français, références antérieures
+        comme vérité terrain ;
+  \item la vérité terrain exclut les auto-citations et ne garde que les références dont le DOI
+        se résout ;
+  \item un script signale les morceaux de phrases et les titres communs avec l'article source ;
+  \item les dossiers sont relus par le groupe, puis figés (empreinte enregistrée).
+\end{itemize}
+\taches
+\begin{itemize}
+  \item dossier pilote cette semaine, relu par le groupe (il débloque EN-05) ;
+  \item choix des articles sources ;
+  \item dossiers 1 à 5, puis 6 à 10 (puis 11 à 15 si le temps le permet) ;
+  \item script de contrôle des fuites ;
+  \item scellement.
+\end{itemize}
+\necessite{---}
+
+\carte{EN-05}{Mesure : script d'évaluation et score BM25}{Must}
+\criteres
+\begin{itemize}
+  \item un script calcule Recall@k et nDCG@10 sur un ensemble de dossiers ;
+  \item le score BM25 de référence est noté, d'abord sur le dossier pilote.
+\end{itemize}
+\necessite{EN-03, dossier pilote d'EN-04}
+
+\carte{EN-06}{Comparaison avec un rapport écrit à la main}{Must}
+\criteres
+\begin{itemize}
+  \item pour 2 ou 3 dossiers, un tableau compare le rapport produit à la section \og travaux
+        connexes \fg{} de l'article source (sources communes, manquantes, en trop).
+\end{itemize}
+\necessite{US-12, EN-04}
+
+\carte{EN-07}{Tests de bout en bout}{Should}
+\criteres
+\begin{itemize}
+  \item un test fait passer un dossier fictif du dépôt jusqu'à l'export, hors ligne (réponses des
+        API en cache).
+\end{itemize}
+\necessite{US-20}
+
+\carte{EN-08}{Documentation}{Must}
+\criteres
+\begin{itemize}
+  \item \texttt{docs/architecture.md} et \texttt{docs/organisation.md} reflètent le plan (sans
+        LLM, LangGraph, reranker, interface, kanban) ;
+  \item un document explique la brique ML : données, entraînement, métriques, résultats, limites ;
+  \item les limites du protocole d'évaluation sont écrites : les références d'un article sont ce
+        que ses auteurs ont choisi de citer, pas tout l'état de l'art pertinent ; le Recall est
+        donc sous-estimé, et une source trouvée hors de la liste n'est pas forcément une erreur ;
+  \item le README explique l'installation et la démo pas à pas ;
+  \item chaque membre a complété sa partie de \texttt{docs/usage\_ia.md}.
+\end{itemize}
+\necessite{---}
+
+\carte{EN-09}{Soutenance}{Must}
+\criteres
+\begin{itemize}
+  \item le support est prêt et la démo a été répétée au moins deux fois de bout en bout ;
+  \item chaque membre sait expliquer tout le code du groupe.
+\end{itemize}
+\necessite{EN-06, EN-08}
+
+\carte{EN-10}{Contrats de données (\texttt{src/models.py})}{Must}
+\criteres
+\begin{itemize}
+  \item un seul fichier \texttt{src/models.py}, repris de \texttt{src/ingestion/schemas.py}
+        (phase 2), fusionné \textbf{avant} tout autre code des lots B, C et D ;
+  \item il définit :
+  \begin{itemize}
+    \item \texttt{ProjectProfile} : objectif, verrou, mots-clés, date de début ; chaque champ
+          porte le document et la page d'origine, ou \texttt{None} s'il est introuvable (jamais
+          une chaîne vide) ;
+    \item \texttt{Passage} : texte, document ou source d'origine, page, positions de début et de
+          fin dans le texte (gardées dès l'ingestion, sinon US-16 est impossible) ;
+    \item \texttt{Source} normalisée : identifiant interne, DOI, titre, auteurs, date de
+          publication, résumé, URL, base d'origine, statut de vérification Crossref ; pour un
+          brevet, numéro et lien Espacenet ;
+    \item \texttt{ReportSentence} : texte, \texttt{source\_id} et \texttt{passage\_id}
+          obligatoires ;
+    \item l'état LangGraph qui circule entre les nœuds, avec l'étape courante (US-03) ;
+  \end{itemize}
+  \item le schéma de la base SQLite est écrit : un seul fichier, qui contient les tables du
+        checkpointer LangGraph et les tables métier (dossiers, corrections, statut de validation).
+\end{itemize}
+\taches
+\begin{itemize}
+  \item séance de 2 h avec tout le groupe pour relire et figer les contrats ;
+  \item \texttt{src/models.py} et ses tests de validation ;
+  \item schéma SQLite.
+\end{itemize}
+\necessite{EN-03}
+
+\end{document}

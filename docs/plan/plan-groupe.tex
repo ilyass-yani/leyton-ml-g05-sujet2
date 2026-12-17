@@ -1,0 +1,350 @@
+\documentclass[11pt,a4paper]{article}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage[french]{babel}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{xcolor}
+\usepackage{booktabs}
+\usepackage{tabularx}
+\usepackage{array}
+\usepackage{enumitem}
+\usepackage{tikz}
+\usetikzlibrary{arrows.meta,positioning,babel}
+\usepackage[hidelinks]{hyperref}
+
+\definecolor{bleu}{RGB}{31,78,121}
+\definecolor{gris}{RGB}{110,110,110}
+\definecolor{fond}{RGB}{235,242,250}
+\definecolor{ml}{RGB}{200,90,30}
+
+\setlist{itemsep=2pt,topsep=4pt}
+\setlength{\parindent}{0pt}
+\setlength{\parskip}{5pt}
+\newcolumntype{L}{>{\raggedright\arraybackslash}X}
+
+\newcommand{\pourquoi}[1]{\par\textcolor{gris}{\small\textit{Pourquoi : #1}}}
+
+\title{\textcolor{bleu}{\textbf{Projet Leyton, sujet 2 : plan de travail}}\\[4pt]
+\large Génération de rapports techniques justificatifs CIR/CII}
+\author{Groupe G05 (5 membres)}
+\date{17 décembre 2026 \quad--\quad document de travail, à discuter}
+
+\begin{document}
+\maketitle
+
+\section{En une phrase}
+
+À partir des documents d'un client fictif, l'outil retrouve les publications et brevets
+qui forment l'état de l'art, les classe grâce à un modèle entraîné, puis produit un
+\textbf{brouillon de rapport CIR où chaque phrase est reliée à sa source}. Un consultant
+relit, corrige et valide.
+
+\section{Ce que Leyton et l'énoncé attendent}
+
+\begin{itemize}
+  \item \textbf{Un workflow complet de A à Z}, pas un seul bon algorithme : dépôt des documents,
+        compréhension, recherche externe, sélection, rédaction, relecture.
+  \item \textbf{Deux vues} : le client dépose ses documents ; le consultant relit, vérifie les
+        sources, modifie et valide. La décision du consultant prime toujours.
+  \item \textbf{Aucune référence inventée} : une fausse citation, c'est un redressement fiscal pour
+        le client, que Leyton rembourse.
+  \item \textbf{Traçabilité à 100\,\%} : pour chaque phrase, on doit pouvoir dire si elle vient d'un
+        document du client (lequel, quelle page) ou d'une publication (auteurs, date, lien).
+  \item \textbf{Brique ML obligatoire} (énoncé p.\,5) : \og comment votre solution apprend-elle à
+        trouver, trier et relier les bonnes sources ? \fg{}, intégrée, évaluée et expliquée.
+  \item \textbf{Livrables} : prototype qui produit un rapport complet, traçabilité des sources,
+        comparaison avec un rapport rédigé à la main, brique ML évaluée.
+\end{itemize}
+
+\section{Le workflow}
+
+\begin{center}
+\begin{tikzpicture}[
+  node distance=5mm and 4mm,
+  etape/.style={draw=bleu, fill=fond, rounded corners=3pt, align=center,
+                font=\small, minimum height=11mm, text width=22mm},
+  mlstep/.style={etape, draw=ml, fill=ml!12, very thick},
+  humain/.style={etape, draw=gris, fill=white, dashed},
+  fl/.style={-{Stealth[length=2.2mm]}, thick, bleu}
+]
+\node[etape] (depot) {Dépôt des\\documents\\(vue client)};
+\node[etape, right=of depot] (comp) {Compréhension\\(profil du\\projet)};
+\node[etape, right=of comp] (rech) {Recherche\\en parallèle\\(APIs)};
+\node[mlstep, right=of rech] (rerank) {Classement\\\textbf{reranker}\\\textbf{entraîné}};
+\node[etape, below=12mm of rerank] (rapport) {Rapport par\\gabarits\\sourcés};
+\node[humain, left=of rapport] (consult) {Relecture et\\validation\\(consultant)};
+\node[etape, left=of consult] (export) {Export\\DOCX};
+
+\draw[fl] (depot) -- (comp);
+\draw[fl] (comp) -- (rech);
+\draw[fl] (rech) -- (rerank);
+\draw[fl] (rerank) -- (rapport);
+\draw[fl] (rapport) -- (consult);
+\draw[fl] (consult) -- (export);
+\draw[fl, dashed] (rerank.north) to[bend right=25]
+      node[above, font=\scriptsize, text=gris]{trop peu de sources : relance} (rech.north);
+\draw[fl, dashed, gris] (consult.south) to[bend left=20]
+      node[below, font=\scriptsize]{corrections réutilisées pour réentraîner} (rerank.south east);
+\end{tikzpicture}
+\end{center}
+
+\section{Décisions déjà prises (à valider par le groupe)}
+
+\subsection*{1. Pas de LLM dans le produit}
+Le rapport est un \textbf{brouillon extractif} : des gabarits écrits par nous, remplis avec des
+données sûres (extraits des documents du client avec la page, extraits des résumés d'articles,
+auteurs, année, DOI venus des APIs). La comparaison \og en quoi le projet va plus loin que
+l'existant \fg{} est rédigée par le consultant, aidée par des \og points de différence possibles \fg{}
+calculés automatiquement (notions présentes chez le client et absentes des sources retenues).
+Une case du gabarit sans source reste vide et marquée \og à compléter par le consultant \fg.
+\pourquoi{zéro affirmation inventée par construction, ce qui est la première crainte de Leyton ;
+pas de question de confidentialité des données client ni de coût d'API. Limite assumée : le
+rapport est moins rédigé, on le montrera honnêtement dans la comparaison avec le rapport
+écrit à la main.}
+
+\subsection*{2. Brique ML : un reranker fine-tuné}
+Modèle de départ : \texttt{BAAI/bge-reranker-v2-m3} (Hugging Face), fine-tuné sur Colab ou Kaggle,
+utilisé ensuite sur CPU. Il classe les articles trouvés, et aussi les phrases à extraire pour
+les gabarits. Il est comparé au BM25 de la phase~2 et au même modèle sans fine-tuning.
+\begin{itemize}
+  \item \textbf{Entrée figée avant l'entraînement} : côté projet, le verrou \textbf{validé par le
+        consultant} et les mots-clés ; côté source, le titre et le résumé. Les règles d'extraction
+        proposent un verrou, le consultant le corrige ou le réécrit : la brique ML ne reçoit jamais
+        une entrée non vérifiée.
+  \item \textbf{Données} : LitSearch et unarXive\_citrec ; négatifs difficiles = premiers résultats
+        BM25 non pertinents.
+  \item \textbf{Écart de domaine} : ces données sont en anglais, au format \og requête
+        $\rightarrow$ article \fg ; nos dossiers sont en français, au format \og notes internes
+        $\rightarrow$ article \fg. Le modèle est multilingue, ce qui aide pour la langue, pas pour
+        le format. On mesure d'abord le modèle sans fine-tuning sur le dossier pilote ; si
+        l'écart est trop grand, on ajoute des paires en français tirées de HAL.
+  \item \textbf{Seuil fixé avant toute mesure} : au moins 5 points de nDCG@10 gagnés sur BM25, sur
+        au moins 10 dossiers, avec un intervalle de confiance. Si le seuil n'est pas atteint, le
+        résultat négatif est présenté tel quel et expliqué, jamais retouché après coup.
+\end{itemize}
+Option si le temps le permet : un vérificateur de citations (NLI, entraîné sur SciFact) qui
+contrôle que chaque extrait soutient bien la phrase qu'il illustre.
+\pourquoi{c'est exactement \og apprendre à trouver, trier et relier les sources \fg{}, et c'est
+mesurable (Recall@k, nDCG).}
+
+\subsection*{3. LangGraph pour orchestrer}
+Quatre usages réels, pas décoratifs :
+\begin{enumerate}
+  \item recherche en parallèle : un nœud par API, puis fusion ;
+  \item boucle de relance si trop peu de sources passent le seuil du reranker ;
+  \item pause (\texttt{interrupt}) pour la validation du consultant, puis reprise ;
+  \item sauvegarde de l'état et des versions par le checkpointer SQLite de LangGraph.
+\end{enumerate}
+\pourquoi{ces quatre points sont du code qu'on aurait dû écrire à la main ; le graphe se dessine
+aussi très bien en soutenance.}
+
+\subsection*{4. Pile technique légère}
+
+\begin{tabularx}{\linewidth}{@{}lL@{}}
+\toprule
+\textbf{Rôle} & \textbf{Choix} \\
+\midrule
+Orchestration & LangGraph (sans LLM), état en SQLite \\
+Interface & FastAPI + Jinja2 + HTMX : pages générées côté serveur, pas de build front \\
+Gabarits du rapport & Jinja2 (le même moteur que l'interface) \\
+Recherche & OpenAlex et Semantic Scholar (socle), arXiv, HAL, CORE ; Crossref pour vérifier
+            les DOI ; EPO OPS pour les brevets \\
+Brique ML & reranker Hugging Face fine-tuné (ONNX int8 si la démo est lente) \\
+Export & \texttt{python-docx} (déjà fait en phase 2) \\
+Contrats de données & un seul \texttt{src/models.py} (profil, passage, source, phrase du
+                      rapport, état LangGraph), fusionné avant le reste (EN-10) \\
+Persistance & un seul fichier SQLite : checkpointer LangGraph et tables métier (dossiers,
+              corrections, statut de validation) \\
+Tests & hors ligne : réponses d'API enregistrées en JSON, rejouées avec \texttt{unittest.mock},
+        une fixture commune à tous les connecteurs \\
+Socle & Python 3.10 ou plus, pip et \texttt{requirements.txt}, ruff, CI GitHub Actions sur
+        chaque PR (déjà écrits dans la phase 2) \\
+\bottomrule
+\end{tabularx}
+\pourquoi{tout en Python, rien à installer à part des paquets, aucun GPU nécessaire pour la démo.
+Écarté : Streamlit, qui relance tout le script à chaque clic et gère mal le clic
+\og phrase $\rightarrow$ source \fg.}
+
+\subsection*{5. Interface}
+\begin{itemize}
+  \item \textbf{Vue client} : dépôt des documents, suivi de l'avancement. Il ne modifie pas le rapport.
+  \item \textbf{Vue consultant} : rapport et sources côte à côte ; clic sur une phrase
+        $\rightarrow$ sa source ; retirer, ajouter ou réordonner des sources (chaque correction
+        est enregistrée) ; confirmer les points de différence ; éditer ; valider ; historique
+        des versions ; export DOCX.
+  \item \textbf{Pas de comptes ni d'authentification}, choix assumé : un sélecteur de rôle
+        (client ou consultant) suffit pour la démo.
+\end{itemize}
+
+\subsection*{6. Évaluation}
+Il n'existe aucun jeu de données de dossiers CIR. Méthode retenue :
+\begin{enumerate}
+  \item prendre un \textbf{vrai article récent} en accès libre (HAL de préférence, licence CC-BY,
+        2022--2025, domaines industriels variés, au moins 20 références avec DOI) ;
+  \item en tirer de \textbf{faux documents internes} en français (spécification, comptes-rendus,
+        note technique) d'une entreprise fictive : aucune référence, ni auteur, ni titre, et
+        tout est reformulé, jamais recopié ;
+  \item la \textbf{vérité terrain} est la liste des références antérieures de l'article (OpenAlex),
+        sans les auto-citations et en ne gardant que les références dont le DOI se résout ;
+  \item on mesure si l'outil les retrouve : Recall@k, nDCG, reranker contre BM25 ;
+  \item la section \og travaux connexes \fg{} de l'article sert de \textbf{rapport écrit à la main}
+        pour la comparaison demandée.
+\end{enumerate}
+Garde-fous : contrôle automatique des fuites (morceaux de phrases communs avec l'article),
+article source exclu des résultats, relecture par le groupe, 2 ou 3 dossiers montrés à Leyton,
+jeu de test \textbf{scellé avant} tout réglage du reranker. Objectif : 10 à 15 dossiers, en
+commençant par un dossier pilote. L'entraînement se fait sur des données publiques
+(LitSearch, unarXive\_citrec), jamais sur le jeu de test. Les dossiers D1--D3 restent pour la démo.
+
+\textbf{Limite assumée, écrite dans la documentation} : les références d'un article sont ce que
+ses auteurs ont choisi de citer, pas tout l'état de l'art pertinent. Le Recall est donc
+sous-estimé, et une source trouvée par l'outil hors de cette liste n'est pas forcément une erreur.
+
+\section{Où on en est}
+
+\begin{itemize}
+  \item \textbf{\texttt{main}} : cadrage, architecture, 3 dossiers fictifs, recherche sur 4 sources, tests.
+  \item \textbf{\texttt{feat/phase-2-pipeline}} (pas encore fusionnée) : pipeline de bout en bout
+        (ingestion avec numéros de page, requêtes, collecte, BM25, rapport Markdown et DOCX),
+        premiers contrats de données (\texttt{src/ingestion/schemas.py}) et CI (ruff et tests).
+        Le code LLM qu'elle contient est à retirer, d'après la décision 1.
+  \item \textbf{Manque} : brique ML entraînée, interface, évaluation, brevets, comparaison avec un
+        rapport écrit à la main, échec clair sur un PDF scanné (aujourd'hui : texte vide sans message).
+\end{itemize}
+
+\section{Calendrier proposé (6 semaines)}
+
+\begin{tabularx}{\linewidth}{@{}p{2.6cm}L@{}}
+\toprule
+\textbf{Semaine} & \textbf{Objectif} \\
+\midrule
+15--21/12 & Dans cet ordre : (1) réunion de répartition (lots, référents), travail d'équipe
+            complet (tableau, \texttt{main} protégée, CI obligatoire, comptes d'API), questions
+            envoyées à Leyton et à l'encadrant ; (2) relire et fusionner la phase~2, code LLM
+            retiré : c'est le déblocage ; (3) séance de 2 h sur les contrats de données,
+            \texttt{src/models.py} fusionné en premier ; (4) en parallèle : dossier pilote
+            d'évaluation et \texttt{docs/trame\_cir.md} à partir du guide CIR 2025. Les lots
+            avancent en parallèle seulement après. \\
+22--28/12 & Jeu d'évaluation (10--15 dossiers, scellé) ; préparer les données d'entraînement ;
+            passer le pipeline sous LangGraph. \\
+29/12--04/01 & Fine-tuning du reranker ; gabarits Jinja2 du rapport ; recherche en parallèle ;
+               brevets (EPO OPS). \\
+05--11/01 & Interface (vue client, vue consultant) ; première évaluation reranker contre BM25. \\
+12--18/01 & Classement des phrases ; points de différence ; comparaison avec le rapport écrit à
+            la main ; tests ; vérificateur NLI si le temps le permet. \\
+19--25/01 & Gel du code, documentation, répétition de la soutenance. \\
+\bottomrule
+\end{tabularx}
+
+\textcolor{gris}{\small Ce calendrier est un repère : l'ordre réel du travail suit la priorité des
+cartes du backlog. À ajuster : la date de la revue de mi-parcours et les vacances ne sont pas
+encore connues.}
+
+\section{Organisation (5 membres, méthode agile légère)}
+
+\subsection*{Le tableau kanban (GitHub Projects)}
+\begin{itemize}
+  \item \textbf{Colonnes} : Backlog $\rightarrow$ À faire (semaine) $\rightarrow$ En cours
+        $\rightarrow$ En revue $\rightarrow$ Terminé.
+  \item \textbf{Une carte = une user story} écrite pour un utilisateur final (le client ou le
+        consultant), avec ses critères d'acceptation, \textbf{ou un enabler} (travail technique
+        sans utilisateur direct : organisation, jeu d'évaluation, soutenance). Le backlog de départ
+        est dans un document séparé.
+  \item \textbf{Les tâches techniques sont des sous-issues} de leur carte, chacune assignée à une
+        personne. Une carte est terminée quand ses tâches sont fusionnées et ses critères vérifiés.
+  \item \textbf{Priorité MoSCoW} (Must, Should, Could) au lieu de semaines fixées : chaque semaine,
+        on prend les cartes les plus prioritaires qui sont prêtes. En cas de retard, on coupe les
+        Could, jamais un Must.
+  \item \textbf{Deux tâches \og En cours \fg{} au plus par personne}, donc dix au plus pour le
+        groupe : on finit avant de commencer autre chose.
+\end{itemize}
+\pourquoi{la note tient compte de l'historique Git de chacun : des issues assignées et reliées à
+des PR montrent clairement qui a fait quoi.}
+
+\subsection*{Sprints d'une semaine}
+\begin{itemize}
+  \item \textbf{Début de semaine} (20 à 30 min) : bilan de la semaine passée, démonstration de ce
+        qui marche, choix des cartes de la semaine.
+  \item \textbf{Milieu de semaine} (10 min ou message écrit) : fait, blocage, prochaine action.
+\end{itemize}
+
+\subsection*{Branches et relectures}
+\begin{itemize}
+  \item Une branche courte par tâche (par exemple \texttt{ml/fine-tuning}), une PR qui contient
+        \texttt{Closes \#12} pour fermer la sous-issue automatiquement.
+  \item \texttt{main} protégée : toute PR est relue et approuvée par un autre membre avant la fusion.
+        On relit en priorité les PR d'un autre lot que le sien, pour que chacun voie tout le code.
+  \item Chacun commite sous son nom, avec des messages au format \texttt{domaine: action} (voir
+        \texttt{CONTRIBUTING.md}).
+\end{itemize}
+\pourquoi{l'énoncé exige que chacun puisse expliquer tout le code du groupe : la relecture
+croisée y prépare.}
+
+\subsection*{Répartition}
+Elle se fait ensemble, à partir du \textbf{backlog} (document séparé). Pour aller vite, les
+30 cartes sont regroupées en \textbf{5 lots, un par membre} : chacun choisit un lot et devient
+le référent de ses cartes, c'est-à-dire qu'il les suit jusqu'au bout. Les \textbf{tâches}, elles,
+peuvent être prises par n'importe qui : un lot n'est pas un territoire.
+
+\begin{tabularx}{\linewidth}{@{}lLl@{}}
+\toprule
+\textbf{Lot} & \textbf{Cartes} & \textbf{Qui} \\
+\midrule
+A. Données et évaluation & EN-04 jeu d'évaluation, EN-05 mesure, EN-06 comparaison avec le
+                           rapport écrit à la main, EN-07 tests de bout en bout,
+                           EN-08 documentation & \dots \\
+B. Brique ML & US-10 classement par le reranker, US-11 corrections réutilisées,
+               US-14 vérificateur NLI, US-17 retirer ou ajouter une source & \dots \\
+C. Recherche de sources & US-05 bases scientifiques, US-06 antériorité, US-07 vérification des
+                          DOI, US-08 brevets, US-09 relance & \dots \\
+D. Compréhension et rapport & EN-03 fusion de la phase 2, EN-10 contrats de données,
+                              US-02 document illisible, US-04 profil
+                              du projet, US-12 gabarits CIR, US-13 points de différence,
+                              US-16 phrase $\rightarrow$ source, US-20 export Word & \dots \\
+E. Interface et coordination & EN-01 travail d'équipe, EN-02 questions à Leyton, EN-09 soutenance,
+                               US-01 dépôt, US-03 suivi, US-15 liste des dossiers,
+                               US-18 modifier et valider, US-19 versions & \dots \\
+\bottomrule
+\end{tabularx}
+
+Les lots sont une proposition, à rééquilibrer en réunion. Une contrainte ne bouge pas : le jeu
+d'évaluation (lot A) et la brique ML (lot B) ont deux référents différents.
+\pourquoi{sinon on règle le modèle sur le test sans le vouloir, et le score ne veut plus rien dire.}
+
+\section{Questions à poser}
+
+\subsection*{À Leyton}
+\begin{enumerate}
+  \item \textbf{Priorité} : un brouillon extractif (gabarit CIR + extraits sourcés, comparaison
+        avec l'existant rédigée par le consultant) vous convient-il comme \og rapport complet \fg{} ?
+  \item Un consultant peut-il noter la pertinence de quelques sources (évaluation humaine) ?
+  \item Comment un consultant construit-il un état de l'art aujourd'hui ?
+  \item Quels critères font tomber un état de l'art, au-delà des références inventées ?
+  \item Combien de références, et de quel type, sont attendues ?
+  \item Quels secteurs sont les plus fréquents ?
+  \item Quelles langues et quels formats de documents en entrée ?
+  \item Existe-t-il déjà un outil interne ?
+  \item Que voulez-vous voir en soutenance, au-delà du workflow complet ?
+\end{enumerate}
+
+\subsection*{À l'encadrant}
+\begin{enumerate}
+  \item La répartition \og LangGraph pour l'orchestration, reranker fine-tuné comme brique ML,
+        sans LLM \fg{} vous convient-elle ?
+  \item Un jeu de test construit à partir de vrais articles (faux documents client, références
+        de l'article comme vérité terrain) est-il acceptable ?
+  \item Budget ou GPU disponibles pour l'entraînement ?
+  \item Peut-on s'inspirer de projets ouverts (STORM, ai2-scholarqa-lib) ?
+  \item Date de la revue de mi-parcours ?
+\end{enumerate}
+
+\section{Règles du groupe}
+\begin{itemize}
+  \item Aucune donnée client réelle ; aucune clé d'API dans le dépôt.
+  \item Aucune affirmation sans source dans le rapport produit.
+  \item L'usage d'outils d'IA générative pendant le projet est déclaré dans \texttt{docs/usage\_ia.md}.
+\end{itemize}
+
+\end{document}
