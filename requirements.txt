@@ -1,3 +1,5 @@
 fastapi==0.168.2
 Jinja2==3.1.6
+# réception des fichiers déposés (formulaires multipart)
+python-multipart==0.0.36
 uvicorn==0.58.0
