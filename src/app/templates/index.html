@@ -2,5 +2,12 @@
 
 {% block content %}
 <h1>Rapports techniques justificatifs CIR/CII</h1>
-<p>Prototype en cours de construction : dépôt des documents (vue client), puis relecture du rapport (vue consultant).</p>
+
+<h2>Nouveau dossier</h2>
+<form method="post" action="/dossiers">
+  <label for="client">Nom du client</label>
+  <input id="client" name="client" value="{{ client or '' }}" maxlength="200" required>
+  <button type="submit">Créer le dossier</button>
+</form>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
 {% endblock %}

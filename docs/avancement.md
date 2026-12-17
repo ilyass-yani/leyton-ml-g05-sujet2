@@ -13,7 +13,7 @@ E interface et coordination. Référents à choisir en réunion.
 
 | Carte | Titre | Priorité | Lot | Statut | Fait (date, PR) |
 |---|---|---|---|---|---|
-| US-01 | Déposer ses documents | Must | E | En cours | 17/12 : squelette FastAPI + Jinja2 + HTMX et test de route |
+| US-01 | Déposer ses documents | Must | E | En cours | 17/12 : squelette FastAPI + Jinja2 + HTMX ; création de dossier et dépôt PDF/DOCX |
 | US-02 | Être prévenu d'un document illisible | Must | D | À faire | |
 | US-03 | Suivre l'avancement de son dossier | Should | E | À faire | |
 | US-04 | Vérifier ce que l'outil a compris du projet | Must | D | À faire | |
@@ -50,3 +50,4 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 
 - 17/12 : plan de travail et backlog ajoutés dans `docs/plan/` ; suivi de l'avancement mis en place.
 - 17/12 : EN-01, EN-05, US-01 validées puis En cours : variables d'API et tableau des comptes ; fonctions de mesure (`src/evaluation/`) ; squelette de l'application web (`src/app/`).
+- 17/12 : US-01, dépôt des documents : création d'un dossier client, dépôt de plusieurs PDF/DOCX, refus nommé (format, faux fichier, vide, trop gros, doublon), rangement dans `data/private/dossiers/` ; reste à vérifier les critères devant un autre membre.

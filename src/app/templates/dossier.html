@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+
+{% block title %}Dossier {{ dossier.client }}{% endblock %}
+
+{% block content %}
+<h1>Dossier {{ dossier.client }}</h1>
+<p>Créé le {{ dossier.cree_le }}</p>
+
+<h2>Déposer des documents</h2>
+<form hx-post="/dossiers/{{ dossier_id }}/documents" hx-encoding="multipart/form-data"
+      hx-target="#documents" hx-on::after-request="if (event.detail.successful) this.reset()">
+  <label for="files">Documents R&amp;D (PDF ou DOCX, plusieurs à la fois)</label>
+  <input id="files" type="file" name="files" accept=".pdf,.docx" multiple required>
+  <button type="submit">Déposer</button>
+</form>
+
+<div id="documents">
+  {% include "_documents.html" %}
+</div>
+{% endblock %}
