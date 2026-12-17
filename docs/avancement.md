@@ -13,7 +13,7 @@ E interface et coordination. Référents à choisir en réunion.
 
 | Carte | Titre | Priorité | Lot | Statut | Fait (date, PR) |
 |---|---|---|---|---|---|
-| US-01 | Déposer ses documents | Must | E | À faire | |
+| US-01 | Déposer ses documents | Must | E | En cours | 17/12 : squelette FastAPI + Jinja2 + HTMX et test de route |
 | US-02 | Être prévenu d'un document illisible | Must | D | À faire | |
 | US-03 | Suivre l'avancement de son dossier | Should | E | À faire | |
 | US-04 | Vérifier ce que l'outil a compris du projet | Must | D | À faire | |
@@ -33,11 +33,11 @@ E interface et coordination. Référents à choisir en réunion.
 | US-18 | Modifier puis valider le rapport | Must | E | À faire | |
 | US-19 | Retrouver les versions précédentes | Should | E | À faire | |
 | US-20 | Exporter le rapport en Word | Must | D | À faire | |
-| EN-01 | Mettre en place le travail d'équipe | Must | E | À faire | |
+| EN-01 | Mettre en place le travail d'équipe | Must | E | En cours | 17/12 : `.env.example` complet, `docs/comptes-api.md` |
 | EN-02 | Poser les questions à Leyton et à l'encadrant | Must | E | À faire | |
 | EN-03 | Fusionner la phase 2 | Must | D | À faire | |
 | EN-04 | Jeu d'évaluation scellé | Must | A | À faire | |
-| EN-05 | Mesure : script d'évaluation et score BM25 | Must | A | À faire | |
+| EN-05 | Mesure : script d'évaluation et score BM25 | Must | A | En cours | 17/12 : Recall@k, nDCG@k, bootstrap et tests |
 | EN-06 | Comparaison avec un rapport écrit à la main | Must | A | À faire | |
 | EN-07 | Tests de bout en bout | Should | A | À faire | |
 | EN-08 | Documentation | Must | A | À faire | |
@@ -49,3 +49,4 @@ E interface et coordination. Référents à choisir en réunion.
 Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : carte, ce qui a été fait, PR`.
 
 - 17/12 : plan de travail et backlog ajoutés dans `docs/plan/` ; suivi de l'avancement mis en place.
+- 17/12 : EN-01, EN-05, US-01 validées puis En cours : variables d'API et tableau des comptes ; fonctions de mesure (`src/evaluation/`) ; squelette de l'application web (`src/app/`).
