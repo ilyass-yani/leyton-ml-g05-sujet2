@@ -21,11 +21,21 @@ Vérification réseau initiale (28 novembre 2026) : OpenAlex a répondu; Crossre
 
 ## Démarrage
 
-Python 3.10+ et la bibliothèque standard suffisent. Depuis la racine du dépôt :
+Python 3.10+. La recherche n'utilise que la bibliothèque standard. Depuis la racine du dépôt :
 
 ```powershell
 python -m unittest discover -s tests -v
 python -m src.search "détection de défauts par vision industrielle" --provider openalex
+```
+
+Application web (FastAPI + Jinja2 + HTMX) et ses tests : installer les dépendances dans un environnement
+virtuel, puis lancer le serveur et ouvrir http://127.0.0.1:8000 :
+
+```powershell
+python -m venv .venv
+.venv\Scripts\python -m pip install -r requirements-dev.txt
+.venv\Scripts\python -m unittest discover -s tests -v
+.venv\Scripts\python -m uvicorn src.app.main:app --reload
 ```
 
 Le client utilise les APIs publiques sans clé par défaut lorsque le fournisseur le permet. `OPENALEX_API_KEY` et `SEMANTIC_SCHOLAR_API_KEY` sont facultatives dans l'environnement du processus; voir [.env.example](.env.example). Le fichier `.env` n'est pas chargé automatiquement par Python : exportez les variables dans le terminal ou configurez votre environnement. Ne placez jamais de vraie clé dans `.env.example` ou le dépôt.
