@@ -1,0 +1,51 @@
+# Avancement des cartes
+
+Suivi des 30 cartes du backlog (`docs/plan/issues.tex`). À mettre à jour **dans la même PR** que le travail
+qui fait avancer une carte (voir `CONTRIBUTING.md`, « Avancer une carte »).
+
+Statuts : **À faire** → **Validée** (critères et tâches relus et acceptés, on peut coder) → **En cours**
+→ **Terminée** (tâches fusionnées, critères vérifiés devant un autre membre).
+
+Lots : A données et évaluation, B brique ML, C recherche de sources, D compréhension et rapport,
+E interface et coordination. Référents à choisir en réunion.
+
+## Cartes
+
+| Carte | Titre | Priorité | Lot | Statut | Fait (date, PR) |
+|---|---|---|---|---|---|
+| US-01 | Déposer ses documents | Must | E | À faire | |
+| US-02 | Être prévenu d'un document illisible | Must | D | À faire | |
+| US-03 | Suivre l'avancement de son dossier | Should | E | À faire | |
+| US-04 | Vérifier ce que l'outil a compris du projet | Must | D | À faire | |
+| US-05 | Chercher dans des bases scientifiques reconnues | Must | C | À faire | |
+| US-06 | Aucune source postérieure au projet | Must | C | À faire | |
+| US-07 | Aucune référence inexistante | Must | C | À faire | |
+| US-08 | Voir aussi les brevets antérieurs | Should | C | À faire | |
+| US-09 | Élargir la recherche quand elle donne trop peu | Should | C | À faire | |
+| US-10 | Les sources les plus proches du verrou en tête | Must | B | À faire | |
+| US-11 | Des corrections qui servent aux dossiers suivants | Should | B | À faire | |
+| US-12 | Un brouillon qui suit la trame CIR | Must | D | À faire | |
+| US-13 | Des points de différence proposés | Should | D | À faire | |
+| US-14 | Une alerte sur les extraits mal choisis | Could | B | À faire | |
+| US-15 | Voir les dossiers à relire | Should | E | À faire | |
+| US-16 | Remonter d'une phrase à sa source | Must | D | À faire | |
+| US-17 | Retirer ou ajouter une source | Must | B | À faire | |
+| US-18 | Modifier puis valider le rapport | Must | E | À faire | |
+| US-19 | Retrouver les versions précédentes | Should | E | À faire | |
+| US-20 | Exporter le rapport en Word | Must | D | À faire | |
+| EN-01 | Mettre en place le travail d'équipe | Must | E | À faire | |
+| EN-02 | Poser les questions à Leyton et à l'encadrant | Must | E | À faire | |
+| EN-03 | Fusionner la phase 2 | Must | D | À faire | |
+| EN-04 | Jeu d'évaluation scellé | Must | A | À faire | |
+| EN-05 | Mesure : script d'évaluation et score BM25 | Must | A | À faire | |
+| EN-06 | Comparaison avec un rapport écrit à la main | Must | A | À faire | |
+| EN-07 | Tests de bout en bout | Should | A | À faire | |
+| EN-08 | Documentation | Must | A | À faire | |
+| EN-09 | Soutenance | Must | E | À faire | |
+| EN-10 | Contrats de données (`src/models.py`) | Must | D | À faire | |
+
+## Journal
+
+Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : carte, ce qui a été fait, PR`.
+
+- 17/12 : plan de travail et backlog ajoutés dans `docs/plan/` ; suivi de l'avancement mis en place.
