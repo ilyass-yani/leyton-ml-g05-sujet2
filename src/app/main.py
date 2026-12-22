@@ -19,8 +19,7 @@ app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 # Dates stockées en ISO (UTC), affichées en JJ/MM/AAAA à l'heure locale.
 templates.env.filters["date_fr"] = lambda iso: datetime.fromisoformat(iso).astimezone().strftime("%d/%m/%Y")
-CLOSED = "Ce dossier est déjà envoyé : ses documents ne peuvent plus changer."
-# Hors du suivi git (data/private/ est ignoré) ; les tests remplacent ce chemin.
+# Base SQLite et documents, hors du suivi git (data/private/ est ignoré) ; les tests remplacent ce chemin.
 app.state.dossiers_root = Path(__file__).resolve().parents[2] / "data" / "private" / "dossiers"
 
 
@@ -34,7 +33,7 @@ def _dossier_or_404(dossier_id: str) -> dict:
 def _render(
     request: Request, template: str, dossier_id: str, errors: list[str], status_code: int = 200
 ) -> HTMLResponse:
-    """Page du dossier, ou son fragment HTMX `_documents.html`, dans l'état actuel du disque."""
+    """Page du dossier, ou son fragment HTMX `_documents.html`, dans son état actuel."""
     documents = dossiers.list_documents(app.state.dossiers_root, dossier_id)
     context = {
         "dossier_id": dossier_id,
@@ -80,7 +79,7 @@ async def upload_documents(
 ) -> HTMLResponse:
     """Dépose plusieurs fichiers ; renvoie le fragment HTMX de la liste, avec un message par refus."""
     if _dossier_or_404(dossier_id)["envoye_le"]:
-        return _render(request, "_documents.html", dossier_id, [CLOSED])
+        return _render(request, "_documents.html", dossier_id, [dossiers.CLOSED])
     root = app.state.dossiers_root
     errors = []
     for upload in files:
@@ -100,7 +99,7 @@ def confirm_empty_pages(
     request: Request, dossier_id: str, nom: str = Form(), confirme: bool = Form(False)
 ) -> HTMLResponse:
     if _dossier_or_404(dossier_id)["envoye_le"]:
-        return _render(request, "_documents.html", dossier_id, [CLOSED])
+        return _render(request, "_documents.html", dossier_id, [dossiers.CLOSED])
     _document_or_404(dossier_id, nom)
     dossiers.confirm_empty_pages(app.state.dossiers_root, dossier_id, nom, confirme)
     return _render(request, "_documents.html", dossier_id, [])
@@ -109,7 +108,7 @@ def confirm_empty_pages(
 @app.post("/dossiers/{dossier_id}/documents/retirer", response_class=HTMLResponse)
 def remove_document(request: Request, dossier_id: str, nom: str = Form()) -> HTMLResponse:
     if _dossier_or_404(dossier_id)["envoye_le"]:
-        return _render(request, "_documents.html", dossier_id, [CLOSED])
+        return _render(request, "_documents.html", dossier_id, [dossiers.CLOSED])
     _document_or_404(dossier_id, nom)
     dossiers.remove_document(app.state.dossiers_root, dossier_id, nom)
     return _render(request, "_documents.html", dossier_id, [])

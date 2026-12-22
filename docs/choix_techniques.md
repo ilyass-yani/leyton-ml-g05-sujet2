@@ -18,6 +18,7 @@
 - L'origine affichée est la page pour un PDF, le titre de section pour un Word (`section`, rempli avec US-04).
 - `Source.published` garde la précision donnée par la base (année, mois ou jour). Si elle ne permet pas de savoir si la source est antérieure au projet, US-06 devra la signaler.
 - Un seul fichier SQLite : les dossiers, documents et corrections dans nos tables; le profil, les sources, le rapport, l'étape et les versions dans celles du checkpointer LangGraph. Rien n'est stocké deux fois.
+- L'application écrit déjà dans cette base (`data/private/dossiers/base.sqlite`). Un document existe s'il est dans la base : il y est ajouté en dernier, une fois lu et accepté, donc un dépôt interrompu ne laisse rien de visible.
 - LangGraph demande de déclarer les types de l'état (`JsonPlusSerializer(allowed_msgpack_modules=...)`) pour relire une sauvegarde; à faire quand le graphe sera écrit (US-04).
 - Les connecteurs renvoient encore `SearchResult`; US-05 les passera à `Source`.
 - Question ouverte (US-18) : une phrase écrite par le consultant n'a pas forcément de source, alors que `ReportSentence` l'exige.
