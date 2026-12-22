@@ -15,7 +15,7 @@ from docx.table import Table
 from pypdf import PdfReader
 from pypdf.errors import DependencyError, FileNotDecryptedError
 
-from .schemas import IngestedDocument, IngestionResult, Passage
+from src.models import IngestedDocument, IngestionResult, Passage
 
 
 SUPPORTED_SUFFIXES = {".txt", ".md", ".markdown", ".pdf", ".docx"}
@@ -140,7 +140,8 @@ def _chunk_pages(
                 passages.append(
                     Passage(
                         passage_id=f"{doc_id}-p{passage_number:04d}",
-                        doc_id=doc_id,
+                        origin="document",
+                        source_id=doc_id,
                         page=page_number,
                         offset=document_offset + start + leading_trim,
                         text=passage_text,

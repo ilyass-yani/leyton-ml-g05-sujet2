@@ -98,7 +98,7 @@ class Phase2PipelineTests(unittest.TestCase):
 
         passages = ingestion.documents[0].passages
         self.assertGreater(len(passages), 1)
-        self.assertTrue(all(item.doc_id == passages[0].doc_id for item in passages))
+        self.assertTrue(all(item.source_id == passages[0].source_id for item in passages))
         self.assertEqual(passages[0].offset, 0)
         self.assertLess(passages[1].offset, len(passages[0].text) + passages[0].offset)
 

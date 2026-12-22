@@ -8,7 +8,7 @@ from dataclasses import asdict, dataclass, field
 from pathlib import Path
 from typing import Sequence
 
-from src.ingestion.schemas import ProjectProfile
+from src.models import ProjectProfile
 
 from .client import search
 from .providers import SearchError, SearchProvider, SearchResult
