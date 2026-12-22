@@ -1,3 +1,4 @@
 -r requirements.txt
 # client HTTP de fastapi.testclient
 httpx==0.29.0
+ruff==0.14.4

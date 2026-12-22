@@ -1,6 +1,7 @@
 """Métriques de classement pour comparer BM25 et le reranker (EN-05, US-10).
 
 La pertinence est binaire : une source est dans la vérité terrain d'un dossier ou non.
+`math.fsum` et non `sum` : l'arrondi de `sum` change entre Python 3.11 et 3.12, donc les scores aussi.
 """
 
 from __future__ import annotations
@@ -30,8 +31,8 @@ def ndcg_at_k(ranked: Sequence[str], relevant: Collection[str], k: int) -> float
     """nDCG@k binaire : 1 si le classement met toutes les sources pertinentes en tête."""
     _check(ranked, relevant, k)
     relevant = set(relevant)
-    dcg = sum(1 / math.log2(i + 2) for i, item in enumerate(ranked[:k]) if item in relevant)
-    ideal = sum(1 / math.log2(i + 2) for i in range(min(k, len(relevant))))
+    dcg = math.fsum(1 / math.log2(i + 2) for i, item in enumerate(ranked[:k]) if item in relevant)
+    ideal = math.fsum(1 / math.log2(i + 2) for i in range(min(k, len(relevant))))
     return dcg / ideal
 
 
@@ -51,6 +52,6 @@ def bootstrap_ci(
         raise ValueError("confidence doit être entre 0 et 1")
     rng = random.Random(seed)
     n = len(values)
-    means = sorted(sum(rng.choices(values, k=n)) / n for _ in range(n_resamples))
+    means = sorted(math.fsum(rng.choices(values, k=n)) / n for _ in range(n_resamples))
     alpha = (1 - confidence) / 2
     return means[int(alpha * (n_resamples - 1))], means[int((1 - alpha) * (n_resamples - 1))]

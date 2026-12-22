@@ -11,6 +11,9 @@ htmlcov/
 # Keep only reviewed, fictional sample data in version control.
 data/private/
 data/raw/
+data/processed/
+data/candidates/
+reports/generated/
 models/
 *.pt
 *.onnx

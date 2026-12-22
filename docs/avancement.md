@@ -35,7 +35,7 @@ E interface et coordination. Référents à choisir en réunion.
 | US-20 | Exporter le rapport en Word | Must | D | À faire | |
 | EN-01 | Mettre en place le travail d'équipe | Must | E | En cours | 17/12 : `.env.example` complet, `docs/comptes-api.md` |
 | EN-02 | Poser les questions à Leyton et à l'encadrant | Must | E | À faire | |
-| EN-03 | Fusionner la phase 2 | Must | D | À faire | |
+| EN-03 | Fusionner la phase 2 | Must | D | En cours | 22/12 : pipeline de la phase 2 et CI fusionnés, code LLM retiré |
 | EN-04 | Jeu d'évaluation scellé | Must | A | À faire | |
 | EN-05 | Mesure : script d'évaluation et score BM25 | Must | A | En cours | 17/12 : Recall@k, nDCG@k, bootstrap et tests |
 | EN-06 | Comparaison avec un rapport écrit à la main | Must | A | À faire | |
@@ -52,3 +52,4 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 17/12 : EN-01, EN-05, US-01 validées puis En cours : variables d'API et tableau des comptes ; fonctions de mesure (`src/evaluation/`) ; squelette de l'application web (`src/app/`).
 - 17/12 : US-01, dépôt des documents : création d'un dossier client, dépôt de plusieurs PDF/DOCX, refus nommé (format, faux fichier, vide, trop gros, doublon), rangement dans `data/private/dossiers/` ; reste à vérifier les critères devant un autre membre.
 - 22/12 : US-01, finitions du dépôt : un nom de fichier que le disque ne peut pas enregistrer (« : », « ? », trop long) est refusé avec un message, HTMX 2.0.4 servi depuis `src/app/static/` (la démo marche sans réseau), un envoi qui échoue s'affiche ; parcours testé dans Edge ; reste à vérifier les critères devant un autre membre.
+- 22/12 : EN-03 validée puis En cours : `feat/phase-2-pipeline` fusionnée sans son code LLM (client, extracteur, rédacteur, prompts, options du CLI) ; CI sous Python 3.11 et 3.14 (FastAPI n'accepte plus 3.10) ; `pypdf` passé de 6.2.0 à 7.4.2 (failles connues) ; reste la relecture par un autre membre.

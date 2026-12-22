@@ -34,9 +34,11 @@ class StubProvider:
         self.name = name
         self.responses = list(responses)
         self.calls = 0
+        self.requests: list[tuple[str, int]] = []
 
     def search(self, query: str, limit: int = 10) -> list[SearchResult]:
         self.calls += 1
+        self.requests.append((query, limit))
         response = self.responses.pop(0)
         if isinstance(response, Exception):
             raise response
@@ -242,6 +244,8 @@ class SearchProviderTests(unittest.TestCase):
         self.assertEqual([result.title for result in results], ["Recovered"])
         self.assertEqual(primary.calls, 3)
         self.assertEqual(fallback.calls, 1)
+        self.assertEqual(primary.requests[0], ("query", 10))
+        self.assertEqual(fallback.requests[0], ("query", 10))
         self.assertEqual(delays, [0.25, 0.5])
 
     def test_unified_search_reports_when_all_providers_fail(self) -> None:
