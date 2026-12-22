@@ -42,7 +42,7 @@ E interface et coordination. Référents à choisir en réunion.
 | EN-07 | Tests de bout en bout | Should | A | À faire | |
 | EN-08 | Documentation | Must | A | À faire | |
 | EN-09 | Soutenance | Must | E | À faire | |
-| EN-10 | Contrats de données (`src/models.py`) | Must | D | En cours | 22/12 : `src/models.py`, `src/schema.sql` et tests ; à relire et figer par le groupe |
+| EN-10 | Contrats de données (`src/models.py`) | Must | D | En cours | 22/12 : `src/models.py`, `src/schema.sql` et tests ; dossiers et documents de l'application dans la base ; à relire et figer par le groupe |
 
 ## Journal
 
@@ -55,3 +55,4 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 22/12 : EN-03 validée puis En cours : `feat/phase-2-pipeline` fusionnée sans son code LLM (client, extracteur, rédacteur, prompts, options du CLI) ; CI sous Python 3.11 et 3.14 (FastAPI n'accepte plus 3.10) ; `pypdf` passé de 6.2.0 à 7.4.2 (failles connues) ; reste la relecture par un autre membre.
 - 22/12 : US-02 validée puis En cours : chaque document est lu dès le dépôt et refusé avec un message précis s'il est scanné, protégé ou abîmé ; des pages sans texte sont signalées, le client les confirme ou remplace le document ; « Envoyer mon dossier » relit tout puis ferme le dépôt (l'analyse y sera branchée avec US-04) ; tableaux Word lus ; dates en JJ/MM/AAAA ; parcours testé dans Edge ; reste à vérifier les critères devant un autre membre.
 - 22/12 : EN-10 validée puis En cours : un seul fichier de contrats (`src/models.py`, à la place de `src/ingestion/schemas.py`) avec la date de début, la source normalisée, la phrase du rapport et l'état LangGraph ; schéma de la base (`src/schema.sql`) ; sauvegarde et reprise LangGraph essayées avec ces contrats ; reste la séance du groupe pour les relire et les figer, puis le passage de l'application du disque à SQLite.
+- 22/12 : EN-10, l'application passe à la base SQLite : dossiers, documents et confirmations sont dans `data/private/dossiers/base.sqlite`, les fichiers PDF et DOCX restent à côté ; deux noms qui ne diffèrent que par les majuscules sont refusés ; un document ne peut plus arriver après l'envoi du dossier ; les dossiers créés avant ce changement ne sont pas repris (données fictives, à recréer).

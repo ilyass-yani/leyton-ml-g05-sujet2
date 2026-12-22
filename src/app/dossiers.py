@@ -1,23 +1,28 @@
-"""Dossiers clients sur disque : création, dépôt, contrôle et envoi des documents (US-01, US-02).
+"""Dossiers clients : création, dépôt, contrôle et envoi des documents (US-01, US-02).
 
-Rangement, sous `<racine>/<id>/` :
-- `dossier.json` : client, date de création ;
-- `documents/<fichier>` : les documents déposés, tous lisibles ;
-- `pages_vides/<fichier>.json` : pages sans texte d'un document, et si le client les a confirmées ;
-- `envoi.json` : date d'envoi ; sa présence ferme le dépôt.
-shortcut: dossiers et documents lus sur le disque ; passer à la base SQLite unique quand EN-10 aura fixé son schéma.
+Rangement, sous `<racine>/` :
+- `base.sqlite` : dossiers et documents, tables de `src/schema.sql` ;
+- `<id>/documents/<fichier>` : les documents déposés, tous lisibles.
+Un document existe s'il est dans la base ; un fichier qui n'y est pas est le reste d'un dépôt interrompu.
 """
 
 from __future__ import annotations
 
 import json
 import re
+import sqlite3
+import tempfile
+import unicodedata
 import uuid
+from collections.abc import Iterator
+from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 
 from src.ingestion import UnreadableDocumentError, ingest_file
 
+SCHEMA = (Path(__file__).resolve().parents[1] / "schema.sql").read_text(encoding="utf-8")
+CLOSED = "Ce dossier est déjà envoyé : ses documents ne peuvent plus changer."
 MAX_BYTES = 20 * 1024 * 1024
 MAX_CLIENT_LENGTH = 200
 # Sous la limite d'un chemin complet sous Windows (260 caractères) et d'un nom sous Linux (255 octets).
@@ -26,9 +31,27 @@ MAX_NAME_LENGTH = 120
 SIGNATURES = {".pdf": b"%PDF-", ".docx": b"PK\x03\x04"}
 # Word enregistre un DOCX protégé par mot de passe dans l'ancien conteneur OLE, celui des .doc.
 OLE_SIGNATURE = b"\xd0\xcf\x11\xe0"
-_ID = re.compile(r"^[0-9a-f]{32}$")
 # Interdits par Windows ; « : » y écrirait le contenu dans un flux caché, absent de la liste.
 _FORBIDDEN_IN_NAME = re.compile(r'[<>:"|?*\x00-\x1f]')
+
+
+@contextmanager
+def _database(root: Path) -> Iterator[sqlite3.Connection]:
+    """Connexion à la base unique : tout est enregistré à la sortie, ou rien en cas d'erreur."""
+    root.mkdir(parents=True, exist_ok=True)
+    db = sqlite3.connect(root / "base.sqlite")
+    try:
+        db.row_factory = sqlite3.Row
+        db.execute("PRAGMA foreign_keys = ON")
+        db.executescript(SCHEMA)
+        with db:
+            yield db
+    finally:
+        db.close()
+
+
+def _now() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="seconds")
 
 
 def create_dossier(root: Path, client: str) -> str:
@@ -38,59 +61,38 @@ def create_dossier(root: Path, client: str) -> str:
     if len(client) > MAX_CLIENT_LENGTH:
         raise ValueError(f"Le nom du client dépasse {MAX_CLIENT_LENGTH} caractères.")
     dossier_id = uuid.uuid4().hex
-    folder = root / dossier_id
-    (folder / "documents").mkdir(parents=True)
-    meta = {"client": client, "cree_le": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-    (folder / "dossier.json").write_text(json.dumps(meta, ensure_ascii=False), encoding="utf-8")
+    with _database(root) as db:
+        db.execute("INSERT INTO dossiers (id, client, cree_le) VALUES (?, ?, ?)", (dossier_id, client, _now()))
+        (root / dossier_id / "documents").mkdir(parents=True)
     return dossier_id
 
 
 def get_dossier(root: Path, dossier_id: str) -> dict | None:
-    """Métadonnées du dossier, ou None si l'identifiant est invalide ou inconnu."""
-    if not _ID.match(dossier_id):
-        return None
-    meta = root / dossier_id / "dossier.json"
-    if not meta.is_file():
-        return None
-    dossier = json.loads(meta.read_text(encoding="utf-8"))
-    sent = root / dossier_id / "envoi.json"
-    dossier["envoye_le"] = (
-        json.loads(sent.read_text(encoding="utf-8"))["envoye_le"] if sent.is_file() else None
+    """Ligne du dossier dans la base, ou None s'il est inconnu."""
+    with _database(root) as db:
+        row = db.execute("SELECT * FROM dossiers WHERE id = ?", (dossier_id,)).fetchone()
+    return dict(row) if row else None
+
+
+def _documents(db: sqlite3.Connection, dossier_id: str) -> list[dict]:
+    rows = db.execute(
+        "SELECT nom, pages_vides, confirme FROM documents WHERE dossier_id = ? ORDER BY nom", (dossier_id,)
     )
-    return dossier
-
-
-def _empty_pages_file(root: Path, dossier_id: str, name: str) -> Path:
-    return root / dossier_id / "pages_vides" / f"{name}.json"
-
-
-def _write_empty_pages(record: Path, pages: list[int], confirmed: bool) -> None:
-    record.parent.mkdir(exist_ok=True)
-    record.write_text(json.dumps({"pages": pages, "confirme": confirmed}), encoding="utf-8")
-
-
-def _document(root: Path, dossier_id: str, name: str) -> dict:
-    record = _empty_pages_file(root, dossier_id, name)
-    empty = json.loads(record.read_text(encoding="utf-8")) if record.is_file() else {}
-    return {
-        "nom": name,
-        "pages_vides": empty.get("pages", []),
-        "confirme": empty.get("confirme", False),
-    }
+    return [
+        {"nom": row["nom"], "pages_vides": json.loads(row["pages_vides"]), "confirme": bool(row["confirme"])}
+        for row in rows
+    ]
 
 
 def list_documents(root: Path, dossier_id: str) -> list[dict]:
     """Documents déposés : `nom`, `pages_vides` (numéros) et `confirme` (le client accepte ces pages)."""
-    names = sorted(p.name for p in (root / dossier_id / "documents").iterdir() if p.is_file())
-    return [_document(root, dossier_id, name) for name in names]
+    with _database(root) as db:
+        return _documents(db, dossier_id)
 
 
-def _check_document(root: Path, dossier_id: str, name: str) -> None:
-    """Lit le document en entier et note ses pages vides ; lève UnreadableDocumentError s'il est illisible."""
-    pages = ingest_file(root / dossier_id / "documents" / name, dossier_id).empty_pages
-    # Une confirmation ne vaut que pour les pages que le client a vues.
-    if pages != _document(root, dossier_id, name)["pages_vides"]:
-        _write_empty_pages(_empty_pages_file(root, dossier_id, name), pages, confirmed=False)
+def _same_file_name(name: str) -> str:
+    """Forme commune des noms que Windows ou macOS rangent dans le même fichier (« Essai » et « essai »)."""
+    return unicodedata.normalize("NFC", name).casefold()
 
 
 def save_document(root: Path, dossier_id: str, filename: str, data: bytes) -> str | None:
@@ -121,33 +123,44 @@ def save_document(root: Path, dossier_id: str, filename: str, data: bytes) -> st
         )
     if not data.startswith(SIGNATURES[suffix]):
         return f"{name} : le contenu n'est pas celui d'un fichier {suffix[1:].upper()}."
-    path = root / dossier_id / "documents" / name
-    try:
-        # "xb" : création exclusive, un document déjà déposé n'est jamais écrasé.
-        with open(path, "xb") as out:
-            out.write(data)
-    except FileExistsError:
-        return f"{name} : un document porte déjà ce nom dans ce dossier."
-    try:
-        _check_document(root, dossier_id, name)
-    except UnreadableDocumentError as error:
-        path.unlink()
-        return str(error)
+    folder = root / dossier_id
+    with tempfile.TemporaryDirectory(dir=folder) as received:
+        path = Path(received, name)
+        path.write_bytes(data)
+        try:
+            empty_pages = ingest_file(path, dossier_id).empty_pages
+        except UnreadableDocumentError as error:
+            return str(error)
+        with _database(root) as db:
+            # Verrou pris avant de lire : ni envoi du dossier ni autre dépôt entre ces contrôles et l'ajout.
+            db.execute("BEGIN IMMEDIATE")
+            if db.execute("SELECT envoye_le FROM dossiers WHERE id = ?", (dossier_id,)).fetchone()["envoye_le"]:
+                return CLOSED
+            if _same_file_name(name) in {_same_file_name(d["nom"]) for d in _documents(db, dossier_id)}:
+                return f"{name} : un document porte déjà ce nom dans ce dossier."
+            db.execute(
+                "INSERT INTO documents (dossier_id, nom, pages_vides) VALUES (?, ?, ?)",
+                (dossier_id, name, json.dumps(empty_pages)),
+            )
+            path.replace(folder / "documents" / name)
     return None
 
 
 def confirm_empty_pages(root: Path, dossier_id: str, name: str, confirmed: bool) -> None:
     """Le client indique si les pages sans texte d'un document (présent dans list_documents) sont sans importance."""
-    pages = _document(root, dossier_id, name)["pages_vides"]
-    if pages:
-        _write_empty_pages(_empty_pages_file(root, dossier_id, name), pages, confirmed)
+    with _database(root) as db:
+        db.execute(
+            "UPDATE documents SET confirme = ? WHERE dossier_id = ? AND nom = ? AND pages_vides <> '[]'",
+            (confirmed, dossier_id, name),
+        )
 
 
 def remove_document(root: Path, dossier_id: str, name: str) -> None:
     """Retire un document (présent dans list_documents), pour que le client puisse le remplacer."""
-    # La confirmation d'abord : elle ne doit jamais survivre au document et servir au suivant.
-    _empty_pages_file(root, dossier_id, name).unlink(missing_ok=True)
-    (root / dossier_id / "documents" / name).unlink()
+    with _database(root) as db:
+        db.execute("DELETE FROM documents WHERE dossier_id = ? AND nom = ?", (dossier_id, name))
+        # Dans la transaction : si le fichier ne peut pas être supprimé, le document reste affiché.
+        (root / dossier_id / "documents" / name).unlink(missing_ok=True)
 
 
 def send_dossier(root: Path, dossier_id: str) -> list[str]:
@@ -155,20 +168,30 @@ def send_dossier(root: Path, dossier_id: str) -> list[str]:
 
     shortcut: l'envoi ferme le dépôt sans lancer l'analyse ; US-04 la branchera ici.
     """
-    names = [document["nom"] for document in list_documents(root, dossier_id)]
-    if not names:
-        return ["Déposez au moins un document avant d'envoyer le dossier."]
     errors = []
-    for name in names:
+    empty_pages = {}
+    for document in list_documents(root, dossier_id):
+        name = document["nom"]
         try:
-            _check_document(root, dossier_id, name)
+            empty_pages[name] = ingest_file(root / dossier_id / "documents" / name, dossier_id).empty_pages
         except UnreadableDocumentError as error:
             errors.append(str(error))
-            continue
-        document = _document(root, dossier_id, name)
-        if document["pages_vides"] and not document["confirme"]:
-            errors.append(f"{name} : confirmez les pages sans texte ou remplacez le document.")
-    if not errors:
-        sent = {"envoye_le": datetime.now(timezone.utc).isoformat(timespec="seconds")}
-        (root / dossier_id / "envoi.json").write_text(json.dumps(sent), encoding="utf-8")
+    with _database(root) as db:
+        for name, pages in empty_pages.items():
+            # Une confirmation ne vaut que pour les pages que le client a vues.
+            db.execute(
+                "UPDATE documents SET pages_vides = :pages, confirme = 0"
+                " WHERE dossier_id = :dossier_id AND nom = :nom AND pages_vides <> :pages",
+                {"pages": json.dumps(pages), "dossier_id": dossier_id, "nom": name},
+            )
+        documents = _documents(db, dossier_id)
+        if not documents:
+            return ["Déposez au moins un document avant d'envoyer le dossier."]
+        errors += [
+            f"{document['nom']} : confirmez les pages sans texte ou remplacez le document."
+            for document in documents
+            if document["pages_vides"] and not document["confirme"]
+        ]
+        if not errors:
+            db.execute("UPDATE dossiers SET envoye_le = ? WHERE id = ?", (_now(), dossier_id))
     return errors

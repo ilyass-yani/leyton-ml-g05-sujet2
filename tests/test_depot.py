@@ -1,8 +1,8 @@
 import html
-import json
 import tempfile
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from fastapi.testclient import TestClient
 from sample_files import docx_bytes, pdf_bytes
@@ -39,13 +39,16 @@ class DepotTest(unittest.TestCase):
         )
 
     def stored(self, dossier_id: str) -> list[str]:
-        return sorted(p.name for p in (self.root / dossier_id / "documents").iterdir())
+        """Documents de la base ; vérifie que le disque contient les mêmes, et aucun fichier provisoire."""
+        names = [document["nom"] for document in dossiers.list_documents(self.root, dossier_id)]
+        folder = self.root / dossier_id
+        self.assertEqual(sorted(p.name for p in (folder / "documents").iterdir()), names)
+        self.assertEqual([p.name for p in folder.iterdir()], ["documents"])
+        return names
 
     def test_create_dossier_keeps_client_and_date(self) -> None:
         dossier_id = self.create("  Entreprise Fictive  ")
-        meta = json.loads((self.root / dossier_id / "dossier.json").read_text(encoding="utf-8"))
-        self.assertEqual(meta["client"], "Entreprise Fictive")
-        self.assertIn("cree_le", meta)
+        self.assertEqual(dossiers.get_dossier(self.root, dossier_id)["client"], "Entreprise Fictive")
         page = self.client.get(f"/dossiers/{dossier_id}")
         self.assertEqual(page.status_code, 200)
         self.assertIn("Dossier Entreprise Fictive", page.text)
@@ -104,6 +107,31 @@ class DepotTest(unittest.TestCase):
         response = self.upload(dossier_id, ("spec.pdf", PDF + b"version 2"))
         self.assertIn("spec.pdf : un document porte déjà ce nom", response.text)
         self.assertEqual((self.root / dossier_id / "documents" / "spec.pdf").read_bytes(), PDF)
+
+    def test_name_differing_only_by_case_is_refused(self) -> None:
+        # Windows et macOS y voient le même fichier : le second remplacerait le premier.
+        dossier_id = self.create()
+        self.upload(dossier_id, ("Été.pdf", PDF))
+        for name in ("été.PDF", "E\u0301te\u0301.pdf"):
+            with self.subTest(name=name):
+                response = self.upload(dossier_id, (name, PDF_WITH_SCAN))
+                self.assertIn("un document porte déjà ce nom", response.text)
+                self.assertEqual(self.stored(dossier_id), ["Été.pdf"])
+        self.assertEqual((self.root / dossier_id / "documents" / "Été.pdf").read_bytes(), PDF)
+
+    def test_leftover_of_an_interrupted_upload_does_not_block_its_name(self) -> None:
+        dossier_id = self.create()
+        path = self.root / dossier_id / "documents" / "spec.pdf"
+        path.write_bytes(b"reste")
+        self.upload(dossier_id, ("spec.pdf", PDF))
+        self.assertEqual(self.stored(dossier_id), ["spec.pdf"])
+        self.assertEqual(path.read_bytes(), PDF)
+
+    def test_failed_move_does_not_list_the_document(self) -> None:
+        dossier_id = self.create()
+        with patch("pathlib.Path.replace", side_effect=OSError("disque plein")), self.assertRaises(OSError):
+            dossiers.save_document(self.root, dossier_id, "spec.pdf", PDF)
+        self.assertEqual(self.stored(dossier_id), [])
 
     def test_empty_and_too_large_files_are_refused(self) -> None:
         dossier_id = self.create()
@@ -172,6 +200,18 @@ class DepotTest(unittest.TestCase):
         self.assertEqual(response.status_code, 400)
         self.assertIn("spec.pdf : aucun texte lisible", response.text)
 
+    def test_confirmation_only_covers_the_pages_seen_by_the_client(self) -> None:
+        dossier_id = self.create()
+        self.upload(dossier_id, ("mixte.pdf", PDF_WITH_SCAN))
+        self.post(dossier_id, "documents/confirmer", nom="mixte.pdf", confirme="true")
+        changed = pdf_bytes([[], ["Contenu du projet."]])
+        (self.root / dossier_id / "documents" / "mixte.pdf").write_bytes(changed)
+        self.assertEqual(self.post(dossier_id, "envoi").status_code, 400)
+        self.assertEqual(
+            dossiers.list_documents(self.root, dossier_id),
+            [{"nom": "mixte.pdf", "pages_vides": [1], "confirme": False}],
+        )
+
     def test_sent_dossier_is_closed(self) -> None:
         dossier_id = self.create()
         self.upload(dossier_id, ("spec.pdf", PDF))
@@ -189,10 +229,13 @@ class DepotTest(unittest.TestCase):
         self.assertEqual(self.stored(dossier_id), ["spec.pdf"])
         self.assertEqual(self.post(dossier_id, "envoi").status_code, 303)
         self.assertEqual(dossiers.get_dossier(self.root, dossier_id)["envoye_le"], sent)
+        # Dépôt commencé avant l'envoi et terminé après.
+        self.assertEqual(dossiers.save_document(self.root, dossier_id, "autre.pdf", PDF), dossiers.CLOSED)
+        self.assertEqual(self.stored(dossier_id), ["spec.pdf"])
 
     def test_only_listed_documents_can_be_removed_or_confirmed(self) -> None:
         dossier_id = self.create()
-        for name in ("../dossier.json", "absent.pdf"):
+        for name in ("../../base.sqlite", "absent.pdf"):
             for action in ("documents/retirer", "documents/confirmer"):
                 self.assertEqual(self.post(dossier_id, action, nom=name).status_code, 404)
         self.assertIsNotNone(dossiers.get_dossier(self.root, dossier_id))
@@ -203,7 +246,7 @@ class DepotTest(unittest.TestCase):
             self.assertEqual(self.upload(dossier_id, ("spec.pdf", PDF)).status_code, 404)
             for action in ("envoi", "documents/retirer", "documents/confirmer"):
                 self.assertEqual(self.post(dossier_id, action, nom="spec.pdf").status_code, 404)
-        # « .. » est refusé par get_dossier même si le client HTTP ne le transmet jamais tel quel
+        # « .. » est refusé même si le client HTTP ne le transmet jamais tel quel.
         self.assertIsNone(dossiers.get_dossier(self.root, ".."))
 
 
