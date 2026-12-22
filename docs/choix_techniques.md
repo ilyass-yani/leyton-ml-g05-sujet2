@@ -8,14 +8,17 @@
 - Un PDF chiffré en AES est refusé même s'il s'ouvre sans mot de passe : le lire demanderait la dépendance `cryptography`.
 - Le texte est normalisé sans modifier le contenu sémantique; une ligne d'en-tête/pied est retirée uniquement lorsqu'elle se répète entre pages.
 - Les passages sont segmentés à 1 200 caractères avec 150 caractères de recouvrement par défaut. Document d'origine, page et offset caractère du document nettoyé sont conservés.
-- Les fichiers `.docx` ont une pagination logicielle non stable; l'ingestion leur donne une page logique unique, pas une pagination visuelle estimée.
+- Un Word n'a pas de page fiable : `page` reste vide et `section` donne le titre de section. Un PDF a les deux; les sous-titres sont gardés (« Verrous > Verrou 1 »).
+- Titres d'un Word : styles « Titre 1 » à « Titre 9 » et styles qui en dérivent, sinon un paragraphe court tout en gras. Titres d'un PDF : ligne plus grande que le texte courant, ou en gras à la même taille.
+- Un PDF ne stocke que des lignes : elles sont recollées en paragraphes si la police et l'interligne ne changent pas et si la ligne du dessus remplit la largeur. Un paragraphe coupé par un saut de page reste en deux morceaux.
+- Un passage ne contient jamais deux sections. L'identifiant d'un document contient son extension : `spec.pdf` et `spec.docx` sont distincts.
 
 ## Contrats de données
 
 - `src/models.py` contient tous les types partagés, `src/schema.sql` les tables de la base. Les changer demande l'accord du groupe.
 - Un élément du profil vient d'un document (`origin="document"`, passage d'origine obligatoire) ou du consultant (`origin="consultant"`, sans passage). Un élément introuvable vaut `None`, ou une liste vide.
 - Une phrase du rapport généré ne peut pas être créée sans `source_id` ni `passage_id`; le passage dit s'il vient d'un document client ou d'une source.
-- L'origine affichée est la page pour un PDF, le titre de section pour un Word (`section`, rempli avec US-04).
+- L'origine affichée est la page pour un PDF, le titre de section pour un Word.
 - `Source.published` garde la précision donnée par la base (année, mois ou jour). Si elle ne permet pas de savoir si la source est antérieure au projet, US-06 devra la signaler.
 - Un seul fichier SQLite : les dossiers, documents et corrections dans nos tables; le profil, les sources, le rapport, l'étape et les versions dans celles du checkpointer LangGraph. Rien n'est stocké deux fois.
 - L'application écrit déjà dans cette base (`data/private/dossiers/base.sqlite`). Un document existe s'il est dans la base : il y est ajouté en dernier, une fois lu et accepté, donc un dépôt interrompu ne laisse rien de visible.
@@ -26,6 +29,10 @@
 ## Profil et requêtes
 
 - Le profil utilise des règles déterministes locales. Les champs extraits sont liés à un passage d'origine; les cases absentes restent vides.
+- Verrous, du plus explicite au moins explicite : « Verrou 1 : … », puis la liste, puis les paragraphes d'une section « Verrous »; si aucun document n'en a, les phrases qui parlent d'un verrou.
+- Date de début : lue seulement juste après « date de début », « début du projet » ou « le projet a démarré ». Elle reste vide si le jour manque ou si deux passages donnent des dates différentes.
+- Mots-clés français : la liste « Mots-clés : … » du client, sinon les 8 expressions les plus répétées qui apparaissent dans l'objectif, le contexte, les verrous ou les hypothèses. Une expression de deux mots compte plus qu'un mot seul; une phrase copiée ne compte qu'une fois.
+- Mots-clés anglais : jamais devinés, le consultant les saisit. L'ancien dictionnaire de 16 termes, calé sur D1 à D3, est retiré. D'ici l'écran de correction, les requêtes anglaises de la ligne de commande sont donc très générales.
 - Les requêtes FR/EN sont produites localement depuis les verrous et les mots-clés du profil; elles conservent l'identifiant du verrou et le type de reformulation.
 
 ## Recherche et classement

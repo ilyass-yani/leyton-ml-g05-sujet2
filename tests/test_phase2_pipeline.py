@@ -17,6 +17,7 @@ from src.ingestion.documents import (
     ingest_file,
 )
 from src.ingestion.profile import RuleBasedProfileExtractor
+from src.models import EvidenceClaim
 from src.run import run_pipeline
 from src.search.collection import collect_candidates
 from src.search.providers import SearchResult
@@ -115,6 +116,12 @@ class Phase2PipelineTests(unittest.TestCase):
         directory = Path(__file__).parents[1] / "data/dossiers/dev/d1-vision-industrielle"
         ingestion = ingest_directory(directory, "d1")
         profile = RuleBasedProfileExtractor().extract("d1", ingestion.documents)
+        # Les mots-clés anglais ne sont pas devinés : le consultant les saisit.
+        self.assertEqual(profile.mots_cles_en, [])
+        profile.mots_cles_en = [
+            EvidenceClaim(text=keyword, origin="consultant")
+            for keyword in ("defect detection", "specular reflection", "false rejects", "microcrack")
+        ]
         queries = generate_queries(profile)
 
         self.assertEqual(len(profile.verrous), 2)

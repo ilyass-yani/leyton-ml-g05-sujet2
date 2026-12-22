@@ -7,7 +7,7 @@ Prototype étudiant pour préparer, à partir de dossiers fictifs, un brouillon 
 ## Phase 0-1 — Cadrage, organisation et données
 
 - [x] Note de cadrage, glossaire, architecture de bout en bout et fonctionnement d'équipe proposés.
-- [x] Trois dossiers fictifs de développement, chacun avec quatre documents Markdown/TXT.
+- [x] Trois dossiers fictifs de développement, chacun avec quatre documents (D1 en Word et PDF, D2 et D3 en Markdown/TXT).
 - [x] Adaptateurs de recherche OpenAlex, Crossref, Semantic Scholar et arXiv; format commun, cache, retries, repli et dédoublonnage.
 - [x] Comparatif documentaire initial des bases et tests hors ligne.
 - [ ] Inscription du groupe au Google Sheet, invitation de l'encadrant et répartition réelle des rôles.
