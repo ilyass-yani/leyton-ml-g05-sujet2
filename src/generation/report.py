@@ -9,7 +9,7 @@ from typing import Protocol, Sequence
 from docx import Document
 from pydantic import BaseModel, ConfigDict, Field
 
-from src.ingestion.schemas import ProjectProfile
+from src.models import ProjectProfile
 from src.search.rerank import RankedCandidate
 
 

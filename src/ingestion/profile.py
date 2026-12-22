@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import re
 
-from .schemas import EvidenceClaim, IngestedDocument, PassageRef, ProjectProfile
+from src.models import EvidenceClaim, IngestedDocument, PassageRef, ProjectProfile
 
 
 _SECTION_LABELS = {
@@ -66,7 +66,7 @@ def _reference_for_line(document: IngestedDocument, line_start: int) -> PassageR
     )
     return PassageRef(
         passage_id=passage.passage_id,
-        doc_id=passage.doc_id,
+        doc_id=passage.source_id,
         page=passage.page,
         offset=passage.offset,
     )

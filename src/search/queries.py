@@ -6,7 +6,7 @@ import re
 import unicodedata
 from dataclasses import dataclass
 
-from src.ingestion.schemas import ProjectProfile
+from src.models import ProjectProfile
 
 
 @dataclass(frozen=True)
