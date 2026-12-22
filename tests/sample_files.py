@@ -15,7 +15,10 @@ def docx_bytes(*paragraphs: str) -> bytes:
 
 
 def pdf_bytes(pages: list[list[str]]) -> bytes:
-    """Une liste de lignes par page ; une page sans ligne se lit comme une page scannée."""
+    """Une liste de lignes par page ; une page sans ligne se lit comme une page scannée.
+
+    « # Titre » est écrit en 16 points au lieu de 12, « **Titre » en gras à la taille du texte.
+    """
     page_ids = [3 + 2 * index for index in range(len(pages))]
     font_id = 3 + 2 * len(pages)
     objects: list[bytes] = [
@@ -28,19 +31,20 @@ def pdf_bytes(pages: list[list[str]]) -> bytes:
     for index, lines in enumerate(pages):
         page_id = page_ids[index]
         content_id = page_id + 1
-        commands = ["BT", "/F1 12 Tf", "72 720 Td"]
+        commands = ["BT", "72 720 Td"]
         for line_index, line in enumerate(lines):
-            escaped = line.replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
+            commands.append({"# ": "/F1 16 Tf", "**": "/F2 12 Tf"}.get(line[:2], "/F1 12 Tf"))
+            escaped = line.removeprefix("# ").removeprefix("**").replace("\\", "\\\\").replace("(", "\\(").replace(")", "\\)")
             if line_index:
                 commands.append("0 -16 Td")
             commands.append(f"({escaped}) Tj")
         commands.append("ET")
-        stream = " ".join(commands).encode("ascii")
+        stream = " ".join(commands).encode("cp1252")
         objects.extend(
             [
                 (
                     f"<< /Type /Page /Parent 2 0 R /MediaBox [0 0 612 792] "
-                    f"/Resources << /Font << /F1 {font_id} 0 R >> >> "
+                    f"/Resources << /Font << /F1 {font_id} 0 R /F2 {font_id + 1} 0 R >> >> "
                     f"/Contents {content_id} 0 R >>"
                 ).encode("ascii"),
                 f"<< /Length {len(stream)} >>\nstream\n".encode("ascii")
@@ -48,7 +52,8 @@ def pdf_bytes(pages: list[list[str]]) -> bytes:
                 + b"\nendstream",
             ]
         )
-    objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>")
+    for name in (b"Helvetica", b"Helvetica-Bold"):
+        objects.append(b"<< /Type /Font /Subtype /Type1 /BaseFont /" + name + b" /Encoding /WinAnsiEncoding >>")
 
     output = bytearray(b"%PDF-1.4\n")
     offsets = [0]
