@@ -14,9 +14,13 @@ from pathlib import Path, PureWindowsPath
 
 MAX_BYTES = 20 * 1024 * 1024
 MAX_CLIENT_LENGTH = 200
+# Sous la limite d'un chemin complet sous Windows (260 caractères) et d'un nom sous Linux (255 octets).
+MAX_NAME_LENGTH = 120
 # shortcut: un DOCX n'est contrôlé que comme une archive ZIP ; la lecture du document (US-02) refusera un faux DOCX.
 SIGNATURES = {".pdf": b"%PDF-", ".docx": b"PK\x03\x04"}
 _ID = re.compile(r"^[0-9a-f]{32}$")
+# Interdits par Windows ; « : » y écrirait le contenu dans un flux caché, absent de la liste.
+_FORBIDDEN_IN_NAME = re.compile(r'[<>:"|?*\x00-\x1f]')
 
 
 def create_dossier(root: Path, client: str) -> str:
@@ -56,6 +60,11 @@ def save_document(root: Path, dossier_id: str, filename: str, data: bytes) -> st
     name = PureWindowsPath(filename or "").name.strip()
     if not name or name.startswith("."):
         return f"« {filename} » : nom de fichier invalide."
+    if len(name) > MAX_NAME_LENGTH or _FORBIDDEN_IN_NAME.search(name):
+        return (
+            f"{name} : nom de fichier invalide ({MAX_NAME_LENGTH} caractères maximum, "
+            'sans < > : " | ? *). Renommez le fichier puis déposez-le à nouveau.'
+        )
     suffix = Path(name).suffix.lower()
     if suffix not in SIGNATURES:
         return f"{name} : format non pris en charge (PDF ou DOCX uniquement)."

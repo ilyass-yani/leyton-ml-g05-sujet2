@@ -8,11 +8,17 @@
 
 <h2>Déposer des documents</h2>
 <form hx-post="/dossiers/{{ dossier_id }}/documents" hx-encoding="multipart/form-data"
-      hx-target="#documents" hx-on::after-request="if (event.detail.successful) this.reset()">
+      hx-target="#documents"
+      hx-on::after-request="const ok = event.detail.successful === true;
+                            if (ok) this.reset();
+                            document.getElementById('echec-envoi').hidden = ok">
   <label for="files">Documents R&amp;D (PDF ou DOCX, plusieurs à la fois)</label>
   <input id="files" type="file" name="files" accept=".pdf,.docx" multiple required>
   <button type="submit">Déposer</button>
 </form>
+<p id="echec-envoi" role="alert" hidden>
+  L'envoi a échoué. Rechargez la page pour voir les documents bien reçus, puis déposez les autres à nouveau.
+</p>
 
 <div id="documents">
   {% include "_documents.html" %}

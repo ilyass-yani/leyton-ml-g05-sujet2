@@ -82,6 +82,19 @@ class DepotTest(unittest.TestCase):
         self.assertEqual(self.stored(dossier_id), ["autre.pdf", "evil.pdf"])
         self.assertFalse((self.root / "evil.pdf").exists())
 
+    def test_names_the_disk_cannot_store_are_refused(self) -> None:
+        dossier_id = self.create()
+        # « : » est permis sur un Mac ; sous Windows, il cachait le contenu hors de la liste.
+        for name in ("Rapport 12:30.pdf", "Bilan ?.pdf", "a" * 117 + ".pdf"):
+            with self.subTest(name=name):
+                response = self.upload(dossier_id, (name, PDF))
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(f"{name} : nom de fichier invalide", html.unescape(response.text))
+                self.assertEqual(self.stored(dossier_id), [])
+        longest = "é" * 116 + ".pdf"
+        self.upload(dossier_id, (longest, PDF))
+        self.assertEqual(self.stored(dossier_id), [longest])
+
     def test_duplicate_is_refused_without_overwriting(self) -> None:
         dossier_id = self.create()
         self.upload(dossier_id, ("spec.pdf", PDF))
