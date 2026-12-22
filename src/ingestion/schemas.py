@@ -29,6 +29,7 @@ class IngestedDocument(StrictModel):
     path: str = Field(min_length=1)
     format: str = Field(min_length=1)
     page_count: int = Field(ge=1)
+    empty_pages: list[int] = Field(default_factory=list)
     text: str
     passages: list[Passage]
 
