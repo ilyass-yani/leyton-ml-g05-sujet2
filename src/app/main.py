@@ -7,11 +7,13 @@ from pathlib import Path
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
 from src.app import dossiers
 
 app = FastAPI(title="Rapports techniques justificatifs CIR/CII")
+app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 # Hors du suivi git (data/private/ est ignoré) ; les tests remplacent ce chemin.
 app.state.dossiers_root = Path(__file__).resolve().parents[2] / "data" / "private" / "dossiers"
