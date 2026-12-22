@@ -14,7 +14,7 @@ E interface et coordination. Référents à choisir en réunion.
 | Carte | Titre | Priorité | Lot | Statut | Fait (date, PR) |
 |---|---|---|---|---|---|
 | US-01 | Déposer ses documents | Must | E | En cours | 17/12 : squelette FastAPI + Jinja2 + HTMX ; création de dossier et dépôt PDF/DOCX ; 22/12 : noms de fichiers invalides refusés, HTMX en local, échec d'envoi affiché |
-| US-02 | Être prévenu d'un document illisible | Must | D | À faire | |
+| US-02 | Être prévenu d'un document illisible | Must | D | En cours | 22/12 : lecture dès le dépôt, refus nommé (scan, protégé, abîmé), pages sans texte à confirmer, envoi du dossier |
 | US-03 | Suivre l'avancement de son dossier | Should | E | À faire | |
 | US-04 | Vérifier ce que l'outil a compris du projet | Must | D | À faire | |
 | US-05 | Chercher dans des bases scientifiques reconnues | Must | C | À faire | |
@@ -53,3 +53,4 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 17/12 : US-01, dépôt des documents : création d'un dossier client, dépôt de plusieurs PDF/DOCX, refus nommé (format, faux fichier, vide, trop gros, doublon), rangement dans `data/private/dossiers/` ; reste à vérifier les critères devant un autre membre.
 - 22/12 : US-01, finitions du dépôt : un nom de fichier que le disque ne peut pas enregistrer (« : », « ? », trop long) est refusé avec un message, HTMX 2.0.4 servi depuis `src/app/static/` (la démo marche sans réseau), un envoi qui échoue s'affiche ; parcours testé dans Edge ; reste à vérifier les critères devant un autre membre.
 - 22/12 : EN-03 validée puis En cours : `feat/phase-2-pipeline` fusionnée sans son code LLM (client, extracteur, rédacteur, prompts, options du CLI) ; CI sous Python 3.11 et 3.14 (FastAPI n'accepte plus 3.10) ; `pypdf` passé de 6.2.0 à 7.4.2 (failles connues) ; reste la relecture par un autre membre.
+- 22/12 : US-02 validée puis En cours : chaque document est lu dès le dépôt et refusé avec un message précis s'il est scanné, protégé ou abîmé ; des pages sans texte sont signalées, le client les confirme ou remplace le document ; « Envoyer mon dossier » relit tout puis ferme le dépôt (l'analyse y sera branchée avec US-04) ; tableaux Word lus ; dates en JJ/MM/AAAA ; parcours testé dans Edge ; reste à vérifier les critères devant un autre membre.

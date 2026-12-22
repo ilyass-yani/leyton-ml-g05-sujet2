@@ -5,12 +5,14 @@ import unittest
 from pathlib import Path
 
 from fastapi.testclient import TestClient
+from sample_files import docx_bytes, pdf_bytes
 
 from src.app import dossiers
 from src.app.main import app
 
-PDF = b"%PDF-1.7\n...contenu..."
-DOCX = b"PK\x03\x04...contenu..."
+PDF = pdf_bytes([["Contenu du projet."]])
+DOCX = docx_bytes("Compte rendu des essais.")
+PDF_WITH_SCAN = pdf_bytes([["Contenu du projet."], [], []])
 
 
 class DepotTest(unittest.TestCase):
@@ -47,6 +49,7 @@ class DepotTest(unittest.TestCase):
         page = self.client.get(f"/dossiers/{dossier_id}")
         self.assertEqual(page.status_code, 200)
         self.assertIn("Dossier Entreprise Fictive", page.text)
+        self.assertRegex(page.text, r"Créé le \d{2}/\d{2}/\d{4}<")
 
     def test_empty_client_name_is_refused(self) -> None:
         response = self.client.post("/dossiers", data={"client": "   "})
@@ -110,10 +113,96 @@ class DepotTest(unittest.TestCase):
         self.assertIn("gros.pdf : fichier trop volumineux", response.text)
         self.assertEqual(self.stored(dossier_id), [])
 
+    def post(self, dossier_id: str, action: str, **data: str):
+        return self.client.post(f"/dossiers/{dossier_id}/{action}", data=data, follow_redirects=False)
+
+    def test_unreadable_documents_are_refused_and_not_kept(self) -> None:
+        dossier_id = self.create()
+        with self.assertLogs("src.ingestion.documents", "WARNING"):
+            response = self.upload(
+                dossier_id,
+                ("scan.pdf", pdf_bytes([[]])),
+                ("abime.pdf", b"%PDF-1.7\n...contenu..."),
+                ("faux.docx", b"PK\x03\x04...contenu..."),
+                ("secret.docx", b"\xd0\xcf\x11\xe0...contenu..."),
+                ("spec.pdf", PDF),
+            )
+        self.assertIn("scan.pdf : aucun texte lisible", response.text)
+        self.assertIn("abime.pdf : document abîmé", response.text)
+        self.assertIn("faux.docx : document abîmé", response.text)
+        self.assertIn("secret.docx : document protégé par mot de passe", response.text)
+        self.assertEqual(self.stored(dossier_id), ["spec.pdf"])
+
+    def test_pages_without_text_block_sending_until_confirmed(self) -> None:
+        dossier_id = self.create()
+        response = self.upload(dossier_id, ("mixte.pdf", PDF_WITH_SCAN))
+        self.assertIn("2, 3. Leur contenu", response.text)
+        self.assertRegex(response.text, r"disabled>\s*Envoyer mon dossier")
+
+        refused = self.post(dossier_id, "envoi")
+        self.assertEqual(refused.status_code, 400)
+        self.assertIn("mixte.pdf : confirmez les pages sans texte", refused.text)
+
+        self.post(dossier_id, "documents/confirmer", nom="mixte.pdf", confirme="true")
+        self.assertIsNone(dossiers.get_dossier(self.root, dossier_id)["envoye_le"])
+        # Case décochée : le navigateur n'envoie plus « confirme ».
+        self.post(dossier_id, "documents/confirmer", nom="mixte.pdf")
+        self.assertEqual(self.post(dossier_id, "envoi").status_code, 400)
+
+        response = self.post(dossier_id, "documents/confirmer", nom="mixte.pdf", confirme="true")
+        self.assertNotIn("disabled", response.text)
+        self.assertEqual(self.post(dossier_id, "envoi").status_code, 303)
+
+    def test_replaced_document_must_be_confirmed_again(self) -> None:
+        dossier_id = self.create()
+        self.upload(dossier_id, ("mixte.pdf", PDF_WITH_SCAN))
+        self.post(dossier_id, "documents/confirmer", nom="mixte.pdf", confirme="true")
+        self.post(dossier_id, "documents/retirer", nom="mixte.pdf")
+        self.assertEqual(self.stored(dossier_id), [])
+        self.upload(dossier_id, ("mixte.pdf", PDF_WITH_SCAN))
+        self.assertEqual(self.post(dossier_id, "envoi").status_code, 400)
+
+    def test_sending_reads_documents_again(self) -> None:
+        dossier_id = self.create()
+        self.assertEqual(self.post(dossier_id, "envoi").status_code, 400)
+        self.upload(dossier_id, ("spec.pdf", PDF))
+        # Document remplacé sur le disque sans passer par le dépôt.
+        (self.root / dossier_id / "documents" / "spec.pdf").write_bytes(pdf_bytes([[]]))
+        response = self.post(dossier_id, "envoi")
+        self.assertEqual(response.status_code, 400)
+        self.assertIn("spec.pdf : aucun texte lisible", response.text)
+
+    def test_sent_dossier_is_closed(self) -> None:
+        dossier_id = self.create()
+        self.upload(dossier_id, ("spec.pdf", PDF))
+        self.assertEqual(self.post(dossier_id, "envoi").status_code, 303)
+        sent = dossiers.get_dossier(self.root, dossier_id)["envoye_le"]
+        page = self.client.get(f"/dossiers/{dossier_id}").text
+        self.assertRegex(page, r"Dossier envoyé le \d{2}/\d{2}/\d{4}\.")
+        self.assertNotIn("<form", page)
+        for response in (
+            self.upload(dossier_id, ("autre.pdf", PDF)),
+            self.post(dossier_id, "documents/retirer", nom="spec.pdf"),
+            self.post(dossier_id, "documents/confirmer", nom="spec.pdf"),
+        ):
+            self.assertIn("déjà envoyé", response.text)
+        self.assertEqual(self.stored(dossier_id), ["spec.pdf"])
+        self.assertEqual(self.post(dossier_id, "envoi").status_code, 303)
+        self.assertEqual(dossiers.get_dossier(self.root, dossier_id)["envoye_le"], sent)
+
+    def test_only_listed_documents_can_be_removed_or_confirmed(self) -> None:
+        dossier_id = self.create()
+        for name in ("../dossier.json", "absent.pdf"):
+            for action in ("documents/retirer", "documents/confirmer"):
+                self.assertEqual(self.post(dossier_id, action, nom=name).status_code, 404)
+        self.assertIsNotNone(dossiers.get_dossier(self.root, dossier_id))
+
     def test_unknown_or_invalid_dossier_is_404(self) -> None:
         for dossier_id in ("0" * 32, "pas-un-id"):
             self.assertEqual(self.client.get(f"/dossiers/{dossier_id}").status_code, 404)
             self.assertEqual(self.upload(dossier_id, ("spec.pdf", PDF)).status_code, 404)
+            for action in ("envoi", "documents/retirer", "documents/confirmer"):
+                self.assertEqual(self.post(dossier_id, action, nom="spec.pdf").status_code, 404)
         # « .. » est refusé par get_dossier même si le client HTTP ne le transmet jamais tel quel
         self.assertIsNone(dossiers.get_dossier(self.root, ".."))
 

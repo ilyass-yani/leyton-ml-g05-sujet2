@@ -1,6 +1,11 @@
 """Document ingestion and project-profile extraction."""
 
-from .documents import IngestionResult, ingest_directory, ingest_file
+from .documents import (
+    IngestionResult,
+    UnreadableDocumentError,
+    ingest_directory,
+    ingest_file,
+)
 from .profile import RuleBasedProfileExtractor
 from .schemas import EvidenceClaim, ProjectProfile
 
@@ -9,6 +14,7 @@ __all__ = [
     "IngestionResult",
     "ProjectProfile",
     "RuleBasedProfileExtractor",
+    "UnreadableDocumentError",
     "ingest_directory",
     "ingest_file",
 ]

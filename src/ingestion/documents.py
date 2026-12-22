@@ -2,13 +2,18 @@
 
 from __future__ import annotations
 
+import io
+import logging
 import re
 import unicodedata
+import zipfile
 from collections import Counter
 from pathlib import Path
 
 from docx import Document as DocxDocument
+from docx.table import Table
 from pypdf import PdfReader
+from pypdf.errors import DependencyError, FileNotDecryptedError
 
 from .schemas import IngestedDocument, IngestionResult, Passage
 
@@ -16,10 +21,18 @@ from .schemas import IngestedDocument, IngestionResult, Passage
 SUPPORTED_SUFFIXES = {".txt", ".md", ".markdown", ".pdf", ".docx"}
 DEFAULT_CHUNK_SIZE = 1200
 DEFAULT_OVERLAP = 150
+MAX_DOCX_UNPACKED_BYTES = 200 * 1024 * 1024
+LOGGER = logging.getLogger(__name__)
+# « 3 », « - 3 - », « Page 3 / 12 », « Page 3 sur 12 »
+_PAGE_NUMBER = re.compile(r"[\W_]*(page)?[\W_]*\d*[\W_]*((sur|of)?[\W_]*\d+)?[\W_]*", re.IGNORECASE)
 
 
 class UnsupportedFormatError(ValueError):
     """Raised when a path does not use a supported document format."""
+
+
+class UnreadableDocumentError(ValueError):
+    """Raised when a document has no usable text; the message is shown to the client."""
 
 
 def _read_pages(path: Path) -> list[str]:
@@ -30,12 +43,50 @@ def _read_pages(path: Path) -> list[str]:
         reader = PdfReader(str(path))
         return [page.extract_text() or "" for page in reader.pages] or [""]
     if suffix == ".docx":
-        document = DocxDocument(str(path))
-        text = "\n".join(
-            paragraph.text for paragraph in document.paragraphs if paragraph.text.strip()
-        )
-        return [text]
+        # Lu en mémoire : python-docx garde le fichier ouvert après un échec, Windows refuse alors de le supprimer.
+        content = io.BytesIO(path.read_bytes())
+        # Un DOCX est une archive : 20 Mo peuvent en cacher des Go, à refuser avant de les décompresser.
+        with zipfile.ZipFile(content) as archive:
+            if sum(item.file_size for item in archive.infolist()) > MAX_DOCX_UNPACKED_BYTES:
+                raise ValueError("DOCX trop volumineux une fois décompressé")
+        lines: list[str] = []
+        for block in DocxDocument(content).iter_inner_content():
+            if isinstance(block, Table):
+                # Une cellule fusionnée sur plusieurs colonnes est rendue plusieurs fois : on la garde une fois.
+                lines.extend(
+                    " | ".join(cell.text.strip() for cell in dict.fromkeys(row.cells) if cell.text.strip())
+                    for row in block.rows
+                )
+            else:
+                lines.append(block.text)
+        return ["\n".join(line for line in lines if line.strip())]
     raise UnsupportedFormatError(f"Unsupported document format: {path.suffix or '(none)'}")
+
+
+def _read_pages_or_explain(path: Path) -> list[str]:
+    """Read pages, turning any parser failure into a message the client can act on."""
+    try:
+        return _read_pages(path)
+    except (OSError, UnsupportedFormatError):
+        raise
+    # shortcut: un PDF chiffré en AES mais lisible sans mot de passe est refusé aussi ; installer pypdf[crypto] si
+    # les clients en déposent souvent.
+    except (FileNotDecryptedError, DependencyError) as error:
+        raise UnreadableDocumentError(
+            f"{path.name} : document protégé. Déposez une copie sans mot de passe ni restriction."
+        ) from error
+    # Un fichier abîmé peut faire lever n'importe quelle exception à pypdf, python-docx ou zipfile.
+    except Exception as error:
+        LOGGER.warning("Lecture impossible : %s", path.name, exc_info=True)
+        raise UnreadableDocumentError(
+            f"{path.name} : document abîmé, impossible à lire. Exportez-le à nouveau puis déposez-le."
+        ) from error
+
+
+def _has_text(page: str) -> bool:
+    """False for a page that is empty or only carries its page number (typically a scan)."""
+    lines = [line for line in page.splitlines() if line.strip()]
+    return len(lines) > 2 or any(not _PAGE_NUMBER.fullmatch(line) for line in lines)
 
 
 def _normalize_pages(pages: list[str]) -> list[str]:
@@ -109,7 +160,11 @@ def ingest_file(
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     overlap: int = DEFAULT_OVERLAP,
 ) -> IngestedDocument:
-    """Extract one supported document, preserving page and character offsets."""
+    """Extract one supported document, preserving page and character offsets.
+
+    Raises UnreadableDocumentError when it is protected, damaged or without any text; pages without
+    text in an otherwise readable document are listed in `empty_pages`.
+    """
     file_path = Path(path)
     if file_path.suffix.casefold() not in SUPPORTED_SUFFIXES:
         raise UnsupportedFormatError(
@@ -120,7 +175,13 @@ def ingest_file(
         raise ValueError("chunk_size must be greater than zero")
     if overlap < 0 or overlap >= chunk_size:
         raise ValueError("overlap must be between zero and chunk_size - 1")
-    pages = _normalize_pages(_read_pages(file_path))
+    pages = _normalize_pages(_read_pages_or_explain(file_path))
+    empty_pages = [number for number, page in enumerate(pages, start=1) if not _has_text(page)]
+    if len(empty_pages) == len(pages):
+        raise UnreadableDocumentError(
+            f"{file_path.name} : aucun texte lisible. Si c'est un scan, déposez le document d'origine "
+            "ou une version avec reconnaissance de texte (OCR)."
+        )
     doc_id = f"{dossier_id}-{file_path.stem}"
     text, passages = _chunk_pages(doc_id, pages, chunk_size, overlap)
     return IngestedDocument(
@@ -128,6 +189,7 @@ def ingest_file(
         path=file_path.as_posix(),
         format=file_path.suffix.casefold().lstrip("."),
         page_count=len(pages),
+        empty_pages=empty_pages,
         text=text,
         passages=passages,
     )
@@ -139,7 +201,10 @@ def ingest_directory(
     chunk_size: int = DEFAULT_CHUNK_SIZE,
     overlap: int = DEFAULT_OVERLAP,
 ) -> IngestionResult:
-    """Ingest supported files, skipping unsupported formats with a warning."""
+    """Ingest supported files, skipping unsupported formats with a warning.
+
+    One unreadable document stops the whole dossier: it is never processed without it silently.
+    """
     root = Path(directory)
     if not root.is_dir():
         raise FileNotFoundError(f"Dossier directory does not exist: {root}")
@@ -151,11 +216,7 @@ def ingest_directory(
         if path.suffix.casefold() not in SUPPORTED_SUFFIXES:
             print(f"Warning: skipping unsupported file format: {path.name}")
             continue
-        document = ingest_file(path, resolved_dossier_id, chunk_size, overlap)
-        if not document.text:
-            print(f"Warning: skipping document with no extractable text: {path.name}")
-            continue
-        documents.append(document)
+        documents.append(ingest_file(path, resolved_dossier_id, chunk_size, overlap))
     if not documents:
         raise ValueError(f"No supported documents found in dossier: {root}")
     return IngestionResult(dossier_id=resolved_dossier_id, documents=documents)

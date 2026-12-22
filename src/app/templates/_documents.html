@@ -7,8 +7,50 @@
 <h2>Documents déposés ({{ documents | length }})</h2>
 {% if documents %}
 <ul>
-  {% for name in documents %}<li>{{ name }}</li>{% endfor %}
+  {% for document in documents %}
+  <li>
+    {{ document.nom }}
+    {% if document.pages_vides %}
+    <p>
+      Attention : aucun texte lisible {{ "à la page" if document.pages_vides | length == 1 else "aux pages" }}
+      {{ document.pages_vides | join(", ") }}. Leur contenu (scan, image) ne sera pas pris en compte.
+    </p>
+    {% if not dossier.envoye_le %}
+    <form hx-post="/dossiers/{{ dossier_id }}/documents/confirmer" hx-trigger="change" hx-target="#documents">
+      <input type="hidden" name="nom" value="{{ document.nom }}">
+      <label>
+        <input type="checkbox" name="confirme" value="true" {{ "checked" if document.confirme }}>
+        Ces pages ne contiennent rien d'important
+      </label>
+    </form>
+    <form hx-post="/dossiers/{{ dossier_id }}/documents/retirer" hx-target="#documents">
+      <input type="hidden" name="nom" value="{{ document.nom }}">
+      <button type="submit">Retirer {{ document.nom }} pour le remplacer</button>
+    </form>
+    {% endif %}
+    {% endif %}
+  </li>
+  {% endfor %}
 </ul>
 {% else %}
 <p>Aucun document déposé.</p>
+{% endif %}
+
+{% if dossier.envoye_le %}
+<p>Dossier envoyé le {{ dossier.envoye_le | date_fr }}. Ses documents ne peuvent plus changer.</p>
+{% else %}
+<form method="post" action="/dossiers/{{ dossier_id }}/envoi">
+  <p id="aide-envoi">
+    {% if not documents %}
+    Déposez au moins un document pour pouvoir envoyer le dossier.
+    {% elif a_confirmer %}
+    Pour envoyer le dossier, confirmez les pages sans texte ou remplacez les documents concernés.
+    {% else %}
+    Après l'envoi, vous ne pourrez plus ajouter ni retirer de document.
+    {% endif %}
+  </p>
+  <button type="submit" aria-describedby="aide-envoi" {{ "disabled" if not documents or a_confirmer }}>
+    Envoyer mon dossier
+  </button>
+</form>
 {% endif %}

@@ -2,8 +2,10 @@
 
 ## Ingestion
 
-- `pypdf` lit les pages PDF et garde le numéro de page; `python-docx` lit les paragraphes DOCX; TXT et Markdown sont lus en UTF-8.
-- Les formats inconnus sont ignorés avec un avertissement; les formats pris en charge mais illisibles produisent une erreur explicite.
+- `pypdf` lit les pages PDF et garde le numéro de page; `python-docx` lit les paragraphes et les tableaux DOCX, dans l'ordre; TXT et Markdown sont lus en UTF-8.
+- Les formats inconnus sont ignorés avec un avertissement; un document sans texte, protégé ou abîmé lève `UnreadableDocumentError`, qui arrête tout le dossier.
+- Une page vide, ou qui ne porte que son numéro, est listée dans `empty_pages`; dans l'application, le client confirme ces pages ou remplace le document avant l'envoi.
+- Un PDF chiffré en AES est refusé même s'il s'ouvre sans mot de passe : le lire demanderait la dépendance `cryptography`.
 - Le texte est normalisé sans modifier le contenu sémantique; une ligne d'en-tête/pied est retirée uniquement lorsqu'elle se répète entre pages.
 - Les passages sont segmentés à 1 200 caractères avec 150 caractères de recouvrement par défaut. `doc_id`, page et offset caractère du document nettoyé sont conservés.
 - Les fichiers `.docx` ont une pagination logicielle non stable; l'ingestion leur donne une page logique unique, pas une pagination visuelle estimée.
