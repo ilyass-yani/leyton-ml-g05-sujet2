@@ -12,7 +12,10 @@ from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
+from src import graph
 from src.app import dossiers
+from src.app.profil import DATE_FORMAT, correct_profile
+from src.models import ProjectProfile
 
 app = FastAPI(title="Rapports techniques justificatifs CIR/CII")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
@@ -121,3 +124,89 @@ def send_dossier(request: Request, dossier_id: str):
         if errors:
             return _render(request, "dossier.html", dossier_id, errors, status_code=400)
     return RedirectResponse(f"/dossiers/{dossier_id}", status_code=303)
+
+
+def _sent_dossier_or_404(dossier_id: str) -> dict:
+    meta = _dossier_or_404(dossier_id)
+    if not meta["envoye_le"]:
+        raise HTTPException(status_code=404, detail="Ce dossier n'est pas encore envoyé par le client.")
+    return meta
+
+
+def _render_profile(
+    request: Request,
+    dossier: dict,
+    profile: ProjectProfile | None,
+    validated: bool = False,
+    errors: list[str] | None = None,
+    date_debut: str | None = None,
+) -> HTMLResponse:
+    """Écran du profil ; `date_debut` : la saisie du consultant, réaffichée même si elle est refusée."""
+    if date_debut is None:
+        known = profile and profile.date_debut
+        date_debut = known.value.strftime(DATE_FORMAT) if known else ""
+    context = {
+        "dossier": dossier,
+        "profile": profile,
+        "valide": validated,
+        "errors": errors,
+        "date_debut": date_debut,
+    }
+    return templates.TemplateResponse(request, "profil.html", context, status_code=400 if errors else 200)
+
+
+@app.get("/consultant", response_class=HTMLResponse)
+def list_sent_dossiers(request: Request) -> HTMLResponse:
+    root = app.state.dossiers_root
+    sent = [
+        (dossier, graph.read_profile(dossiers.database_path(root), dossier["id"]))
+        for dossier in dossiers.list_sent_dossiers(root)
+    ]
+    return templates.TemplateResponse(request, "consultant.html", {"dossiers": sent})
+
+
+@app.get("/consultant/{dossier_id}", response_class=HTMLResponse)
+def show_profile(request: Request, dossier_id: str) -> HTMLResponse:
+    dossier = _sent_dossier_or_404(dossier_id)
+    profile, validated = graph.read_profile(dossiers.database_path(app.state.dossiers_root), dossier_id)
+    return _render_profile(request, dossier, profile, validated)
+
+
+@app.post("/consultant/{dossier_id}/analyse")
+def analyze_dossier(request: Request, dossier_id: str):
+    """Relance une analyse qui a échoué ou qui a été interrompue."""
+    dossier = _sent_dossier_or_404(dossier_id)
+    error = dossiers.analyze_dossier(app.state.dossiers_root, dossier_id)
+    if error:
+        return _render_profile(request, dossier, None, errors=[error])
+    return RedirectResponse(f"/consultant/{dossier_id}", status_code=303)
+
+
+@app.post("/consultant/{dossier_id}/profil")
+def validate_profile(
+    request: Request,
+    dossier_id: str,
+    objectif: str = Form(""),
+    date_debut: str = Form(""),
+    verrous: list[str] = Form([]),
+    mots_cles_fr: list[str] = Form([]),
+    mots_cles_en: list[str] = Form([]),
+):
+    dossier = _sent_dossier_or_404(dossier_id)
+    database = dossiers.database_path(app.state.dossiers_root)
+    proposed, validated = graph.read_profile(database, dossier_id)
+    if proposed and not validated:
+        profile, errors = correct_profile(proposed, objectif, date_debut, verrous, mots_cles_fr, mots_cles_en)
+        if errors:
+            return _render_profile(request, dossier, profile, errors=errors, date_debut=date_debut)
+        graph.validate_profile(database, dossier_id, profile)
+    return RedirectResponse(f"/consultant/{dossier_id}", status_code=303)
+
+
+@app.post("/consultant/{dossier_id}/profil/rouvrir")
+def reopen_profile(dossier_id: str) -> RedirectResponse:
+    _sent_dossier_or_404(dossier_id)
+    database = dossiers.database_path(app.state.dossiers_root)
+    if graph.read_profile(database, dossier_id).validated:
+        graph.reopen_profile(database, dossier_id)
+    return RedirectResponse(f"/consultant/{dossier_id}", status_code=303)

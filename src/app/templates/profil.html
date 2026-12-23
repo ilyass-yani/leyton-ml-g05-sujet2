@@ -1,0 +1,111 @@
+{% extends "base.html" %}
+
+{% block title %}Profil : {{ dossier.client }}{% endblock %}
+
+{% macro origine(claim) %}
+<p>
+  {% if claim.origin == "consultant" %}
+  Saisi par le consultant
+  {% else %}
+  Origine :
+  {% for ref in claim.evidence -%}
+  {{ ref.doc_id.removeprefix(dossier.id ~ "-") }}
+  {%- if ref.page %}, page {{ ref.page }}{% endif %}
+  {%- if ref.section %}, section « {{ ref.section }} »{% endif %}
+  {%- if not loop.last %} ; {% endif %}
+  {%- endfor %}
+  {% endif %}
+</p>
+{% endmacro %}
+
+{% macro vide() %}
+<p><strong>Vide</strong> : introuvable dans les documents, ou retiré par le consultant.</p>
+{% endmacro %}
+
+{% macro champ(nom, libelle, texte, long) %}
+{% if long %}
+<textarea name="{{ nom }}" aria-label="{{ libelle }}" rows="4" cols="90">{{ texte }}</textarea>
+{% else %}
+<input name="{{ nom }}" aria-label="{{ libelle }}" size="50" value="{{ texte }}">
+{% endif %}
+{% endmacro %}
+
+{% macro liste(titre, nom, libelle, claims, long=false) %}
+<fieldset>
+  <legend>{{ titre }}</legend>
+  {% for claim in claims %}
+  <div>{{ champ(nom, libelle, claim.text, long) }}{{ origine(claim) }}</div>
+  {% else %}
+  {{ caller() if caller else vide() }}
+  {% endfor %}
+  {% if not valide %}
+  <button type="button" onclick="this.before(this.nextElementSibling.content.cloneNode(true));
+                                 this.previousElementSibling.firstElementChild.focus()">
+    Ajouter un {{ libelle | lower }}
+  </button>
+  <template><div>{{ champ(nom, libelle, "", long) }}</div></template>
+  {% endif %}
+</fieldset>
+{% endmacro %}
+
+{% block content %}
+<p><a href="/consultant">Tous les dossiers</a></p>
+<h1>Profil du projet : {{ dossier.client }}</h1>
+<p>Dossier envoyé le {{ dossier.envoye_le | date_fr }}</p>
+
+{% if errors %}
+<ul role="alert">
+  {% for error in errors %}<li>{{ error }}</li>{% endfor %}
+</ul>
+{% endif %}
+
+{% if not profile %}
+<p>L'analyse des documents n'a pas été faite.</p>
+<form method="post" action="/consultant/{{ dossier.id }}/analyse">
+  <button type="submit">Lancer l'analyse</button>
+</form>
+{% else %}
+{% if valide %}
+<p>Profil validé : il servira à la recherche de publications.</p>
+<form method="post" action="/consultant/{{ dossier.id }}/profil/rouvrir">
+  <button type="submit">Rouvrir pour corriger</button>
+</form>
+{% else %}
+<p>
+  L'outil propose, vous tranchez. Corrigez un texte directement ; videz un champ pour le retirer.
+  Un texte modifié est indiqué comme saisi par vous, sans renvoi au document.
+</p>
+{% endif %}
+
+<form method="post" action="/consultant/{{ dossier.id }}/profil">
+  <fieldset {{ "disabled" if valide }}>
+    <legend>Ce que l'outil a compris du projet</legend>
+
+    <fieldset>
+      <legend>Objectif</legend>
+      {{ champ("objectif", "Objectif", profile.objective.text if profile.objective else "", true) }}
+      {{ origine(profile.objective) if profile.objective else vide() }}
+    </fieldset>
+
+    <fieldset>
+      <legend>Date de début du projet</legend>
+      <label for="date_debut">JJ/MM/AAAA</label>
+      <input id="date_debut" name="date_debut" value="{{ date_debut }}" maxlength="10" inputmode="numeric">
+      {% if profile.date_debut %}
+      {{ origine(profile.date_debut) }}
+      {% elif not date_debut %}
+      <p><strong>Vide</strong> : introuvable dans les documents, incomplète, ou différente d'un passage à l'autre.</p>
+      {% endif %}
+    </fieldset>
+
+    {{ liste("Verrous", "verrous", "Verrou", profile.verrous, true) }}
+    {{ liste("Mots-clés français", "mots_cles_fr", "Mot-clé français", profile.mots_cles_fr) }}
+    {% call liste("Mots-clés anglais", "mots_cles_en", "Mot-clé anglais", profile.mots_cles_en) %}
+    <p><strong>Vide</strong> : à saisir, l'outil ne propose pas de mots-clés anglais.</p>
+    {% endcall %}
+
+    {% if not valide %}<button type="submit">Valider le profil</button>{% endif %}
+  </fieldset>
+</form>
+{% endif %}
+{% endblock %}

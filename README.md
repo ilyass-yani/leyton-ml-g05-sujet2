@@ -78,6 +78,7 @@ Les tests utilisent des fournisseurs simulés, sans réseau ni clé. La CI lance
 - `data/dossiers/dev/` : dossiers fictifs de développement
 - `data/dossiers/holdout/` : brouillon déjà consulté, pas un vrai jeu scellé
 - `src/models.py`, `src/schema.sql` : types partagés et tables de la base
+- `src/graph.py` : étapes d'un dossier dans l'application (LangGraph)
 - `src/ingestion/`, `src/search/`, `src/generation/`, `src/run.py` : pipeline
 - `src/app/` : application web; `src/evaluation/` : mesures (Recall@k, nDCG@k, bootstrap)
 - `tests/` : tests unitaires hors ligne et tests E2E à fournisseurs simulés

@@ -1,0 +1,197 @@
+import html
+import tempfile
+import unittest
+from datetime import date, timedelta
+from pathlib import Path
+from unittest.mock import patch
+
+from fastapi.testclient import TestClient
+from sample_files import docx_bytes, pdf_bytes
+
+from src import graph
+from src.app import dossiers
+from src.app.main import app
+
+LOCK = "Le bruit masque le signal utile."
+PDF = pdf_bytes(
+    [
+        ["Date de début : 03/03/2025"],
+        ["# Verrous", LOCK, "# Objectif", "Détecter les fissures plus tôt."],
+        ["Mots-clés : fissures, bruit de mesure"],
+    ]
+)
+VALID = {
+    "objectif": "Détecter les fissures plus tôt.",
+    "date_debut": "03/03/2025",
+    "verrous": [LOCK],
+    "mots_cles_fr": ["fissures"],
+    "mots_cles_en": ["crack detection"],
+}
+
+
+class ConsultantTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.root = Path(self.tmp.name)
+        self.previous_root = app.state.dossiers_root
+        app.state.dossiers_root = self.root
+        self.client = TestClient(app)
+
+    def tearDown(self) -> None:
+        app.state.dossiers_root = self.previous_root
+        self.tmp.cleanup()
+
+    def send(self, name: str = "spec.pdf", data: bytes = PDF, client: str = "Entreprise Fictive") -> str:
+        dossier_id = dossiers.create_dossier(self.root, client)
+        self.assertIsNone(dossiers.save_document(self.root, dossier_id, name, data))
+        response = self.client.post(f"/dossiers/{dossier_id}/envoi", follow_redirects=False)
+        self.assertEqual(response.status_code, 303)
+        return dossier_id
+
+    def page(self, dossier_id: str) -> str:
+        response = self.client.get(f"/consultant/{dossier_id}")
+        self.assertEqual(response.status_code, 200)
+        return html.unescape(response.text)
+
+    def validate(self, dossier_id: str, **changes):
+        return self.client.post(f"/consultant/{dossier_id}/profil", data=VALID | changes, follow_redirects=False)
+
+    def review(self, dossier_id: str) -> graph.ProfileReview:
+        return graph.read_profile(dossiers.database_path(self.root), dossier_id)
+
+    def test_each_element_shows_its_document_and_page(self) -> None:
+        page = self.page(self.send())
+        self.assertIn(f">{LOCK}</textarea>", page)
+        self.assertIn('value="03/03/2025"', page)
+        self.assertIn('value="bruit de mesure"', page)
+        for page_number in (1, 2, 3):
+            self.assertRegex(page, rf"Origine :\s+spec\.pdf, page {page_number}\b")
+
+    def test_word_document_shows_its_section(self) -> None:
+        page = self.page(self.send("note.docx", docx_bytes("Verrou : le bruit masque le signal.")))
+        self.assertRegex(page, r"Origine :\s+note\.docx\s")
+        self.assertNotIn("note.docx, page", page)
+
+    def test_missing_elements_are_empty_and_marked(self) -> None:
+        page = self.page(self.send(data=pdf_bytes([["Compte rendu de la visite."]])))
+        self.assertIn('name="date_debut" value=""', page)
+        # Objectif, date, verrous, mots-clés français et anglais.
+        self.assertEqual(page.count("<strong>Vide</strong>"), 5)
+        self.assertNotIn("Origine :", page)
+
+    def test_corrected_text_loses_its_reference_and_the_rest_keeps_it(self) -> None:
+        dossier_id = self.send()
+        response = self.validate(
+            dossier_id, date_debut="04/03/2025", verrous=[LOCK, "Verrou ajouté.", "", " Verrou  ajouté. "]
+        )
+        self.assertEqual(response.status_code, 303)
+        profile, validated = self.review(dossier_id)
+        self.assertTrue(validated)
+        self.assertEqual(
+            [(claim.text, claim.origin, len(claim.evidence)) for claim in profile.verrous],
+            [(LOCK, "document", 1), ("Verrou ajouté.", "consultant", 0)],
+        )
+        self.assertEqual((profile.date_debut.value, profile.date_debut.origin), (date(2025, 3, 4), "consultant"))
+        self.assertEqual(profile.objective.origin, "document")
+        self.assertEqual([claim.text for claim in profile.mots_cles_fr], ["fissures"])
+        self.assertEqual([claim.text for claim in profile.mots_cles_en], ["crack detection"])
+
+    def test_incomplete_profile_is_refused_and_the_input_is_kept(self) -> None:
+        dossier_id = self.send()
+        tomorrow = (date.today() + timedelta(days=1)).strftime("%d/%m/%Y")
+        for changes, message in (
+            ({"date_debut": ""}, "Date de début : indiquez"),
+            ({"date_debut": "31/02/2025"}, "Date de début : indiquez"),
+            ({"date_debut": "03/03/0205"}, "Date de début : indiquez"),
+            ({"date_debut": tomorrow}, "Date de début : indiquez"),
+            ({"verrous": ["", "  "]}, "Verrous : gardez-en entre 1 et 7 (actuellement 0)"),
+            ({"verrous": [f"Verrou {n}" for n in range(8)]}, "Verrous : gardez-en entre 1 et 7 (actuellement 8)"),
+            ({"mots_cles_fr": []}, "Mots-clés français : indiquez-en"),
+            ({"mots_cles_en": [""]}, "Mots-clés anglais : indiquez-en"),
+        ):
+            with self.subTest(changes=changes):
+                response = self.validate(dossier_id, objectif="Objectif réécrit.", **changes)
+                page = html.unescape(response.text)
+                self.assertEqual(response.status_code, 400)
+                self.assertEqual(page.count("<li>"), 1)
+                self.assertIn(message, page)
+                self.assertIn(">Objectif réécrit.</textarea>", page)
+                self.assertIn(f'name="date_debut" value="{changes.get("date_debut", VALID["date_debut"])}"', page)
+                self.assertFalse(self.review(dossier_id).validated)
+        self.assertEqual(self.review(dossier_id).profile.objective.text, VALID["objectif"])
+
+    def test_validated_profile_only_changes_once_reopened(self) -> None:
+        dossier_id = self.send()
+        self.validate(dossier_id)
+        page = self.page(dossier_id)
+        self.assertIn("<fieldset disabled>", page)
+        self.assertNotIn("Valider le profil", page)
+
+        self.assertEqual(self.validate(dossier_id, objectif="Trop tard.").status_code, 303)
+        self.assertEqual(self.review(dossier_id).profile.objective.text, VALID["objectif"])
+
+        self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
+        profile, validated = self.review(dossier_id)
+        self.assertFalse(validated)
+        # Les corrections déjà validées sont gardées.
+        self.assertEqual([claim.text for claim in profile.mots_cles_en], ["crack detection"])
+        self.validate(dossier_id, objectif="Objectif corrigé.")
+        profile, validated = self.review(dossier_id)
+        self.assertTrue(validated)
+        self.assertEqual(profile.objective.text, "Objectif corrigé.")
+
+    def test_reopening_a_profile_not_validated_changes_nothing(self) -> None:
+        dossier_id = self.send()
+        before = self.review(dossier_id)
+        self.assertEqual(self.client.post(f"/consultant/{dossier_id}/profil/rouvrir").status_code, 200)
+        self.assertEqual(self.review(dossier_id), before)
+
+    def test_failed_analysis_keeps_the_dossier_sent_and_can_be_retried(self) -> None:
+        with (
+            patch("src.graph.ingest_file", side_effect=OSError("disque")),
+            self.assertLogs("src.app.dossiers", "ERROR"),
+        ):
+            dossier_id = self.send()
+            retry = self.client.post(f"/consultant/{dossier_id}/analyse")
+        self.assertEqual(retry.status_code, 400)
+        self.assertIn("L'analyse a échoué", html.unescape(retry.text))
+        self.assertIn("Lancer l'analyse", self.page(dossier_id))
+        self.assertIn("Analyse non faite", self.client.get("/consultant").text)
+        # Sans profil, il n'y a rien à valider.
+        self.validate(dossier_id)
+        self.assertIsNone(self.review(dossier_id).profile)
+
+        self.client.post(f"/consultant/{dossier_id}/analyse")
+        self.assertIn(LOCK, self.page(dossier_id))
+
+    def test_new_analysis_never_replaces_the_consultant_work(self) -> None:
+        dossier_id = self.send()
+        self.validate(dossier_id, objectif="Objectif réécrit.")
+        self.client.post(f"/consultant/{dossier_id}/analyse")
+        profile, validated = self.review(dossier_id)
+        self.assertTrue(validated)
+        self.assertEqual(profile.objective.text, "Objectif réécrit.")
+
+    def test_list_shows_only_sent_dossiers_with_their_state(self) -> None:
+        self.assertIn("Aucun dossier envoyé", self.client.get("/consultant").text)
+        draft = dossiers.create_dossier(self.root, "Brouillon Fictif")
+        self.validate(self.send(client="Alpha Fictif"))
+        self.send(client="Beta Fictif")
+        page = self.client.get("/consultant").text
+        self.assertNotIn("Brouillon Fictif", page)
+        self.assertRegex(page, r"(?s)Alpha Fictif.*?<td>Profil validé</td>")
+        self.assertRegex(page, r"(?s)Beta Fictif.*?<td>Profil à vérifier</td>")
+        for dossier_id in (draft, "0" * 32):
+            self.assertEqual(self.client.get(f"/consultant/{dossier_id}").status_code, 404)
+            for action in ("analyse", "profil", "profil/rouvrir"):
+                self.assertEqual(self.client.post(f"/consultant/{dossier_id}/{action}").status_code, 404)
+
+    def test_document_text_cannot_inject_html(self) -> None:
+        page = self.client.get(
+            f"/consultant/{self.send(data=pdf_bytes([['Verrou : </textarea><script>alert(1)</script>']]))}"
+        ).text
+        self.assertNotIn("<script>alert", page)
+
+
+if __name__ == "__main__":
+    unittest.main()

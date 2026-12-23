@@ -9,6 +9,10 @@ from dataclasses import dataclass
 from src.models import ProjectProfile
 
 
+# Chaque verrou a au moins une requête française et une anglaise, dans la limite de 15 requêtes.
+MAX_LOCKS = 7
+
+
 @dataclass(frozen=True)
 class SearchQuery:
     query_id: str
@@ -58,8 +62,8 @@ def generate_queries(profile: ProjectProfile, limit: int = 15) -> list[SearchQue
         )
 
     required_locks = min(len(proposals_by_lock), 15)
-    if required_locks > 7:
-        raise ValueError("cannot cover more than seven locks within the 15-query limit")
+    if required_locks > MAX_LOCKS:
+        raise ValueError(f"cannot cover more than {MAX_LOCKS} locks within the 15-query limit")
 
     queries: list[SearchQuery] = []
     seen: set[tuple[str, str]] = set()
