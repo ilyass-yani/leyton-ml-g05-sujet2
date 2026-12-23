@@ -1,7 +1,7 @@
-"""Dossiers clients : création, dépôt, contrôle et envoi des documents (US-01, US-02).
+"""Dossiers clients : création, dépôt, contrôle, envoi et analyse des documents (US-01, US-02, US-04).
 
 Rangement, sous `<racine>/` :
-- `base.sqlite` : dossiers et documents, tables de `src/schema.sql` ;
+- `base.sqlite` : dossiers et documents, tables de `src/schema.sql`, et état du graphe (`src/graph.py`) ;
 - `<id>/documents/<fichier>` : les documents déposés, tous lisibles.
 Un document existe s'il est dans la base ; un fichier qui n'y est pas est le reste d'un dépôt interrompu.
 """
@@ -9,6 +9,7 @@ Un document existe s'il est dans la base ; un fichier qui n'y est pas est le res
 from __future__ import annotations
 
 import json
+import logging
 import re
 import sqlite3
 import tempfile
@@ -19,8 +20,10 @@ from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
 
+from src import graph
 from src.ingestion import UnreadableDocumentError, ingest_file
 
+LOGGER = logging.getLogger(__name__)
 SCHEMA = (Path(__file__).resolve().parents[1] / "schema.sql").read_text(encoding="utf-8")
 CLOSED = "Ce dossier est déjà envoyé : ses documents ne peuvent plus changer."
 MAX_BYTES = 20 * 1024 * 1024
@@ -35,11 +38,15 @@ OLE_SIGNATURE = b"\xd0\xcf\x11\xe0"
 _FORBIDDEN_IN_NAME = re.compile(r'[<>:"|?*\x00-\x1f]')
 
 
+def database_path(root: Path) -> Path:
+    return root / "base.sqlite"
+
+
 @contextmanager
 def _database(root: Path) -> Iterator[sqlite3.Connection]:
     """Connexion à la base unique : tout est enregistré à la sortie, ou rien en cas d'erreur."""
     root.mkdir(parents=True, exist_ok=True)
-    db = sqlite3.connect(root / "base.sqlite")
+    db = sqlite3.connect(database_path(root))
     try:
         db.row_factory = sqlite3.Row
         db.execute("PRAGMA foreign_keys = ON")
@@ -72,6 +79,13 @@ def get_dossier(root: Path, dossier_id: str) -> dict | None:
     with _database(root) as db:
         row = db.execute("SELECT * FROM dossiers WHERE id = ?", (dossier_id,)).fetchone()
     return dict(row) if row else None
+
+
+def list_sent_dossiers(root: Path) -> list[dict]:
+    """Dossiers envoyés par les clients, le plus récent d'abord."""
+    with _database(root) as db:
+        rows = db.execute("SELECT * FROM dossiers WHERE envoye_le IS NOT NULL ORDER BY envoye_le DESC, client")
+        return [dict(row) for row in rows]
 
 
 def _documents(db: sqlite3.Connection, dossier_id: str) -> list[dict]:
@@ -164,9 +178,11 @@ def remove_document(root: Path, dossier_id: str, name: str) -> None:
 
 
 def send_dossier(root: Path, dossier_id: str) -> list[str]:
-    """Relit chaque document puis ferme le dépôt. Renvoie les blocages ; liste vide si le dossier est envoyé.
+    """Relit chaque document, ferme le dépôt puis lance l'analyse.
 
-    shortcut: l'envoi ferme le dépôt sans lancer l'analyse ; US-04 la branchera ici.
+    Renvoie les blocages ; liste vide si le dossier est envoyé, même si l'analyse a échoué ensuite :
+    le consultant le voit et peut la relancer.
+    shortcut: le client attend la fin de l'analyse (quelques secondes) ; US-03 la passera en arrière-plan.
     """
     errors = []
     empty_pages = {}
@@ -194,4 +210,19 @@ def send_dossier(root: Path, dossier_id: str) -> list[str]:
         ]
         if not errors:
             db.execute("UPDATE dossiers SET envoye_le = ? WHERE id = ?", (_now(), dossier_id))
+    if not errors:
+        analyze_dossier(root, dossier_id)
     return errors
+
+
+def analyze_dossier(root: Path, dossier_id: str) -> str | None:
+    """Analyse un dossier envoyé. Renvoie None si son profil est prêt, sinon le message d'échec."""
+    documents = [root / dossier_id / "documents" / d["nom"] for d in list_documents(root, dossier_id)]
+    try:
+        graph.analyze(database_path(root), dossier_id, documents)
+    except Exception as error:
+        LOGGER.exception("Échec de l'analyse du dossier %s", dossier_id)
+        if isinstance(error, UnreadableDocumentError):
+            return str(error)
+        return "L'analyse a échoué. Le détail est dans le journal du serveur."
+    return None

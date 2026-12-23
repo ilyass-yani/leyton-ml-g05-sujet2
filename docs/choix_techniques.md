@@ -22,7 +22,7 @@
 - `Source.published` garde la précision donnée par la base (année, mois ou jour). Si elle ne permet pas de savoir si la source est antérieure au projet, US-06 devra la signaler.
 - Un seul fichier SQLite : les dossiers, documents et corrections dans nos tables; le profil, les sources, le rapport, l'étape et les versions dans celles du checkpointer LangGraph. Rien n'est stocké deux fois.
 - L'application écrit déjà dans cette base (`data/private/dossiers/base.sqlite`). Un document existe s'il est dans la base : il y est ajouté en dernier, une fois lu et accepté, donc un dépôt interrompu ne laisse rien de visible.
-- LangGraph demande de déclarer les types de l'état (`JsonPlusSerializer(allowed_msgpack_modules=...)`) pour relire une sauvegarde; à faire quand le graphe sera écrit (US-04).
+- `src/graph.py` : graphe LangGraph d'un dossier, sans LLM. Il analyse les documents puis attend la validation du profil par le consultant. Tout nouveau type mis dans l'état doit être ajouté à la liste `allowed_msgpack_modules` de ce fichier, sinon LangGraph avertit à la relecture.
 - Les connecteurs renvoient encore `SearchResult`; US-05 les passera à `Source`.
 - Question ouverte (US-18) : une phrase écrite par le consultant n'a pas forcément de source, alors que `ReportSentence` l'exige.
 
@@ -32,7 +32,9 @@
 - Verrous, du plus explicite au moins explicite : « Verrou 1 : … », puis la liste, puis les paragraphes d'une section « Verrous »; si aucun document n'en a, les phrases qui parlent d'un verrou.
 - Date de début : lue seulement juste après « date de début », « début du projet » ou « le projet a démarré ». Elle reste vide si le jour manque ou si deux passages donnent des dates différentes.
 - Mots-clés français : la liste « Mots-clés : … » du client, sinon les 8 expressions les plus répétées qui apparaissent dans l'objectif, le contexte, les verrous ou les hypothèses. Une expression de deux mots compte plus qu'un mot seul; une phrase copiée ne compte qu'une fois.
-- Mots-clés anglais : jamais devinés, le consultant les saisit. L'ancien dictionnaire de 16 termes, calé sur D1 à D3, est retiré. D'ici l'écran de correction, les requêtes anglaises de la ligne de commande sont donc très générales.
+- Mots-clés anglais : jamais devinés, le consultant les saisit. L'ancien dictionnaire de 16 termes, calé sur D1 à D3, est retiré. La ligne de commande, qui n'a pas d'écran de correction, garde donc des requêtes anglaises très générales.
+- Écran du consultant : un texte inchangé garde son passage d'origine; un texte modifié devient « saisi par le consultant », sans renvoi, car le passage ne dit plus la même chose.
+- Pour valider le profil : une date de début réelle et passée, 1 à 7 verrous (limite du générateur de requêtes) et au moins un mot-clé dans chaque langue. Un profil validé est figé; « Rouvrir » le remet en attente. Quand la recherche existera (US-05), le rouvrir obligera à la relancer.
 - Les requêtes FR/EN sont produites localement depuis les verrous et les mots-clés du profil; elles conservent l'identifiant du verrou et le type de reformulation.
 
 ## Recherche et classement

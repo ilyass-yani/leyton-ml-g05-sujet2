@@ -1,0 +1,27 @@
+{% extends "base.html" %}
+
+{% block title %}Dossiers à relire{% endblock %}
+
+{% block content %}
+<h1>Dossiers envoyés par les clients</h1>
+{% if dossiers %}
+<table>
+  <thead><tr><th scope="col">Client</th><th scope="col">Envoyé le</th><th scope="col">État</th></tr></thead>
+  <tbody>
+    {% for dossier, review in dossiers %}
+    <tr>
+      <td><a href="/consultant/{{ dossier.id }}">{{ dossier.client }}</a></td>
+      <td>{{ dossier.envoye_le | date_fr }}</td>
+      <td>
+        {%- if not review.profile %}Analyse non faite
+        {%- elif review.validated %}Profil validé
+        {%- else %}Profil à vérifier{% endif -%}
+      </td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Aucun dossier envoyé pour l'instant.</p>
+{% endif %}
+{% endblock %}
