@@ -60,10 +60,20 @@
 {% endif %}
 
 {% if not profile %}
-<p>L'analyse des documents n'a pas été faite.</p>
+{% if analyse == "en_cours" %}
+<p>Analyse des documents en cours. Rechargez la page dans un instant.</p>
+{% else %}
+<p>
+  {% if analyse == "echouee" %}
+  L'analyse des documents a échoué.
+  {% else %}
+  L'analyse des documents n'est toujours pas finie : elle est très lente, ou un arrêt du serveur l'a coupée.
+  {% endif %}
+</p>
 <form method="post" action="/consultant/{{ dossier.id }}/analyse">
-  <button type="submit">Lancer l'analyse</button>
+  <button type="submit">Relancer l'analyse</button>
 </form>
+{% endif %}
 {% else %}
 {% if valide %}
 <p>Profil validé : il servira à la recherche de publications.</p>

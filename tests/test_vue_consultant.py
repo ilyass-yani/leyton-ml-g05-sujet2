@@ -56,8 +56,8 @@ class ConsultantTest(unittest.TestCase):
     def validate(self, dossier_id: str, **changes):
         return self.client.post(f"/consultant/{dossier_id}/profil", data=VALID | changes, follow_redirects=False)
 
-    def review(self, dossier_id: str) -> graph.ProfileReview:
-        return graph.read_profile(dossiers.database_path(self.root), dossier_id)
+    def review(self, dossier_id: str) -> graph.Progress:
+        return graph.read_progress(dossiers.database_path(self.root), dossier_id)
 
     def test_each_element_shows_its_document_and_page(self) -> None:
         page = self.page(self.send())
@@ -85,7 +85,7 @@ class ConsultantTest(unittest.TestCase):
             dossier_id, date_debut="04/03/2025", verrous=[LOCK, "Verrou ajouté.", "", " Verrou  ajouté. "]
         )
         self.assertEqual(response.status_code, 303)
-        profile, validated = self.review(dossier_id)
+        _, profile, validated, *_ = self.review(dossier_id)
         self.assertTrue(validated)
         self.assertEqual(
             [(claim.text, claim.origin, len(claim.evidence)) for claim in profile.verrous],
@@ -131,12 +131,12 @@ class ConsultantTest(unittest.TestCase):
         self.assertEqual(self.review(dossier_id).profile.objective.text, VALID["objectif"])
 
         self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
-        profile, validated = self.review(dossier_id)
+        _, profile, validated, *_ = self.review(dossier_id)
         self.assertFalse(validated)
         # Les corrections déjà validées sont gardées.
         self.assertEqual([claim.text for claim in profile.mots_cles_en], ["crack detection"])
         self.validate(dossier_id, objectif="Objectif corrigé.")
-        profile, validated = self.review(dossier_id)
+        _, profile, validated, *_ = self.review(dossier_id)
         self.assertTrue(validated)
         self.assertEqual(profile.objective.text, "Objectif corrigé.")
 
@@ -155,8 +155,8 @@ class ConsultantTest(unittest.TestCase):
             retry = self.client.post(f"/consultant/{dossier_id}/analyse")
         self.assertEqual(retry.status_code, 400)
         self.assertIn("L'analyse a échoué", html.unescape(retry.text))
-        self.assertIn("Lancer l'analyse", self.page(dossier_id))
-        self.assertIn("Analyse non faite", self.client.get("/consultant").text)
+        self.assertIn("Relancer l'analyse", self.page(dossier_id))
+        self.assertIn("Analyse échouée", self.client.get("/consultant").text)
         # Sans profil, il n'y a rien à valider.
         self.validate(dossier_id)
         self.assertIsNone(self.review(dossier_id).profile)
@@ -168,7 +168,7 @@ class ConsultantTest(unittest.TestCase):
         dossier_id = self.send()
         self.validate(dossier_id, objectif="Objectif réécrit.")
         self.client.post(f"/consultant/{dossier_id}/analyse")
-        profile, validated = self.review(dossier_id)
+        _, profile, validated, *_ = self.review(dossier_id)
         self.assertTrue(validated)
         self.assertEqual(profile.objective.text, "Objectif réécrit.")
 

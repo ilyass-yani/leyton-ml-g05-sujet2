@@ -6,7 +6,11 @@
 <h1>Dossier {{ dossier.client }}</h1>
 <p>Créé le {{ dossier.cree_le | date_fr }}</p>
 
-{% if not dossier.envoye_le %}
+{% if dossier.envoye_le %}
+<div role="status">
+  {% include "_suivi.html" %}
+</div>
+{% else %}
 <h2>Déposer des documents</h2>
 <form hx-post="/dossiers/{{ dossier_id }}/documents" hx-encoding="multipart/form-data"
       hx-target="#documents"

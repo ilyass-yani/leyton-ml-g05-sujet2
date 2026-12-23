@@ -8,14 +8,16 @@
 <table>
   <thead><tr><th scope="col">Client</th><th scope="col">Envoyé le</th><th scope="col">État</th></tr></thead>
   <tbody>
-    {% for dossier, review in dossiers %}
+    {% for dossier, analyse, valide in dossiers %}
     <tr>
       <td><a href="/consultant/{{ dossier.id }}">{{ dossier.client }}</a></td>
       <td>{{ dossier.envoye_le | date_fr }}</td>
       <td>
-        {%- if not review.profile %}Analyse non faite
-        {%- elif review.validated %}Profil validé
-        {%- else %}Profil à vérifier{% endif -%}
+        {%- if valide %}Profil validé
+        {%- elif analyse == "faite" %}Profil à vérifier
+        {%- elif analyse == "en_cours" %}Analyse en cours
+        {%- elif analyse == "en_retard" %}Analyse en retard
+        {%- else %}Analyse échouée{% endif -%}
       </td>
     </tr>
     {% endfor %}

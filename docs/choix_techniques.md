@@ -23,6 +23,7 @@
 - Un seul fichier SQLite : les dossiers, documents et corrections dans nos tables; le profil, les sources, le rapport, l'étape et les versions dans celles du checkpointer LangGraph. Rien n'est stocké deux fois.
 - L'application écrit déjà dans cette base (`data/private/dossiers/base.sqlite`). Un document existe s'il est dans la base : il y est ajouté en dernier, une fois lu et accepté, donc un dépôt interrompu ne laisse rien de visible.
 - `src/graph.py` : graphe LangGraph d'un dossier, sans LLM. Il analyse les documents puis attend la validation du profil par le consultant. Tout nouveau type mis dans l'état doit être ajouté à la liste `allowed_msgpack_modules` de ce fichier, sinon LangGraph avertit à la relecture.
+- Suivi du dossier : l'étape et l'échec éventuel de l'analyse sont lus dans l'état LangGraph, aucune table en plus. Une analyse sans résultat après 2 minutes est affichée en retard (`ANALYSIS_DELAY`); elle n'est pas arrêtée, et une analyse coupée par un arrêt du serveur est relancée par le consultant, pas automatiquement.
 - Les connecteurs renvoient encore `SearchResult`; US-05 les passera à `Source`.
 - Question ouverte (US-18) : une phrase écrite par le consultant n'a pas forcément de source, alors que `ReportSentence` l'exige.
 

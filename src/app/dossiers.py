@@ -17,8 +17,9 @@ import unicodedata
 import uuid
 from collections.abc import Iterator
 from contextlib import contextmanager
-from datetime import datetime, timezone
+from datetime import datetime, timedelta, timezone
 from pathlib import Path, PureWindowsPath
+from typing import Literal
 
 from src import graph
 from src.ingestion import UnreadableDocumentError, ingest_file
@@ -28,6 +29,8 @@ SCHEMA = (Path(__file__).resolve().parents[1] / "schema.sql").read_text(encoding
 CLOSED = "Ce dossier est déjà envoyé : ses documents ne peuvent plus changer."
 MAX_BYTES = 20 * 1024 * 1024
 MAX_CLIENT_LENGTH = 200
+# Au-delà, l'analyse est signalée en retard : très lente, ou coupée par un arrêt du serveur.
+ANALYSIS_DELAY = timedelta(minutes=2)
 # Sous la limite d'un chemin complet sous Windows (260 caractères) et d'un nom sous Linux (255 octets).
 MAX_NAME_LENGTH = 120
 # Premier tri avant la lecture complète, qui refuse les documents illisibles.
@@ -178,12 +181,7 @@ def remove_document(root: Path, dossier_id: str, name: str) -> None:
 
 
 def send_dossier(root: Path, dossier_id: str) -> list[str]:
-    """Relit chaque document, ferme le dépôt puis lance l'analyse.
-
-    Renvoie les blocages ; liste vide si le dossier est envoyé, même si l'analyse a échoué ensuite :
-    le consultant le voit et peut la relancer.
-    shortcut: le client attend la fin de l'analyse (quelques secondes) ; US-03 la passera en arrière-plan.
-    """
+    """Relit chaque document puis ferme le dépôt. Renvoie les blocages ; liste vide si le dossier est envoyé."""
     errors = []
     empty_pages = {}
     for document in list_documents(root, dossier_id):
@@ -210,8 +208,6 @@ def send_dossier(root: Path, dossier_id: str) -> list[str]:
         ]
         if not errors:
             db.execute("UPDATE dossiers SET envoye_le = ? WHERE id = ?", (_now(), dossier_id))
-    if not errors:
-        analyze_dossier(root, dossier_id)
     return errors
 
 
@@ -226,3 +222,15 @@ def analyze_dossier(root: Path, dossier_id: str) -> str | None:
             return str(error)
         return "L'analyse a échoué. Le détail est dans le journal du serveur."
     return None
+
+
+def analysis_status(
+    dossier: dict, progress: graph.Progress
+) -> Literal["faite", "echouee", "en_cours", "en_retard"]:
+    """Où en est l'analyse d'un dossier envoyé (ligne de get_dossier)."""
+    if progress.profile:
+        return "faite"
+    if progress.failed:
+        return "echouee"
+    started = datetime.fromisoformat(progress.updated_at or dossier["envoye_le"])
+    return "en_cours" if datetime.now(timezone.utc) - started < ANALYSIS_DELAY else "en_retard"

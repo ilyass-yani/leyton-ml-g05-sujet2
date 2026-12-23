@@ -19,7 +19,7 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
 from src.ingestion import RuleBasedProfileExtractor, ingest_file
-from src.models import DateClaim, DossierState, EvidenceClaim, PassageRef, ProjectProfile
+from src.models import DateClaim, DossierState, EvidenceClaim, PassageRef, ProjectProfile, Step
 
 # Seuls types de src/models.py que LangGraph a le droit de relire : à compléter quand l'état en contient d'autres.
 _SERDE = JsonPlusSerializer(allowed_msgpack_modules=[ProjectProfile, EvidenceClaim, DateClaim, PassageRef])
@@ -31,9 +31,12 @@ class Context(TypedDict):
     documents: list[Path]
 
 
-class ProfileReview(NamedTuple):
-    profile: ProjectProfile | None  # None : analyse pas faite, ou échouée
+class Progress(NamedTuple):
+    step: Step
+    profile: ProjectProfile | None  # None : analyse pas finie, ou échouée
     validated: bool
+    failed: bool
+    updated_at: str | None  # None : analyse jamais lancée
 
 
 def _analyze(state: DossierState, runtime: Runtime[Context]) -> DossierState:
@@ -68,16 +71,22 @@ def _config(dossier_id: str) -> dict:
     return {"configurable": {"thread_id": dossier_id}}
 
 
-def read_profile(database: Path, dossier_id: str) -> ProfileReview:
+def read_progress(database: Path, dossier_id: str) -> Progress:
     with _open(database) as graph:
         state = graph.get_state(_config(dossier_id))
     profile = state.values.get("profile")
-    return ProfileReview(profile, profile is not None and "valider_profil" not in state.next)
+    return Progress(
+        step=state.values.get("step", "depose"),
+        profile=profile,
+        validated=profile is not None and "valider_profil" not in state.next,
+        failed=any(task.error for task in state.tasks),
+        updated_at=state.created_at,
+    )
 
 
 def analyze(database: Path, dossier_id: str, documents: list[Path]) -> None:
     """Extrait le profil puis attend le consultant. Sans effet si le profil existe déjà."""
-    if read_profile(database, dossier_id).profile is None:
+    if read_progress(database, dossier_id).profile is None:
         with _open(database) as graph:
             graph.invoke({"dossier_id": dossier_id}, _config(dossier_id), context={"documents": documents})
 

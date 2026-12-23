@@ -6,7 +6,7 @@ Lancer depuis la racine du dépôt : `python -m uvicorn src.app.main:app --reloa
 from datetime import datetime
 from pathlib import Path
 
-from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
+from fastapi import BackgroundTasks, FastAPI, Form, HTTPException, Request, Response, UploadFile
 from fastapi.concurrency import run_in_threadpool
 from fastapi.responses import HTMLResponse, RedirectResponse
 from fastapi.staticfiles import StaticFiles
@@ -15,7 +15,7 @@ from fastapi.templating import Jinja2Templates
 from src import graph
 from src.app import dossiers
 from src.app.profil import DATE_FORMAT, correct_profile
-from src.models import ProjectProfile
+from src.models import ProjectProfile, Step
 
 app = FastAPI(title="Rapports techniques justificatifs CIR/CII")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
@@ -24,6 +24,14 @@ templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 templates.env.filters["date_fr"] = lambda iso: datetime.fromisoformat(iso).astimezone().strftime("%d/%m/%Y")
 # Base SQLite et documents, hors du suivi git (data/private/ est ignoré) ; les tests remplacent ce chemin.
 app.state.dossiers_root = Path(__file__).resolve().parents[2] / "data" / "private" / "dossiers"
+# Étapes montrées au client, dans l'ordre.
+STEPS: dict[Step, str] = {
+    "depose": "Déposé",
+    "analyse": "Analysé",
+    "sources_trouvees": "Sources trouvées",
+    "rapport_pret": "Rapport prêt",
+    "valide": "Validé",
+}
 
 
 def _dossier_or_404(dossier_id: str) -> dict:
@@ -33,17 +41,34 @@ def _dossier_or_404(dossier_id: str) -> dict:
     return meta
 
 
+def _progress(dossier_id: str) -> graph.Progress:
+    return graph.read_progress(dossiers.database_path(app.state.dossiers_root), dossier_id)
+
+
+def _tracking(dossier: dict) -> dict:
+    """Ce que `_suivi.html` affiche d'un dossier envoyé."""
+    progress = _progress(dossier["id"])
+    return {
+        "steps": STEPS,
+        "step": progress.step,
+        "reached": list(STEPS).index(progress.step),
+        "analyse": dossiers.analysis_status(dossier, progress),
+    }
+
+
 def _render(
     request: Request, template: str, dossier_id: str, errors: list[str], status_code: int = 200
 ) -> HTMLResponse:
     """Page du dossier, ou son fragment HTMX `_documents.html`, dans son état actuel."""
     documents = dossiers.list_documents(app.state.dossiers_root, dossier_id)
+    dossier = _dossier_or_404(dossier_id)
     context = {
         "dossier_id": dossier_id,
-        "dossier": _dossier_or_404(dossier_id),
+        "dossier": dossier,
         "documents": documents,
         "a_confirmer": any(d["pages_vides"] and not d["confirme"] for d in documents),
         "errors": errors,
+        **(_tracking(dossier) if dossier["envoye_le"] else {}),
     }
     return templates.TemplateResponse(request, template, context, status_code=status_code)
 
@@ -118,12 +143,24 @@ def remove_document(request: Request, dossier_id: str, nom: str = Form()) -> HTM
 
 
 @app.post("/dossiers/{dossier_id}/envoi")
-def send_dossier(request: Request, dossier_id: str):
+def send_dossier(request: Request, dossier_id: str, background: BackgroundTasks):
     if not _dossier_or_404(dossier_id)["envoye_le"]:
         errors = dossiers.send_dossier(app.state.dossiers_root, dossier_id)
         if errors:
             return _render(request, "dossier.html", dossier_id, errors, status_code=400)
+        # Après la réponse : le client n'attend pas, la page suit l'analyse.
+        background.add_task(dossiers.analyze_dossier, app.state.dossiers_root, dossier_id)
     return RedirectResponse(f"/dossiers/{dossier_id}", status_code=303)
+
+
+@app.get("/dossiers/{dossier_id}/suivi", response_class=HTMLResponse)
+def track_dossier(request: Request, dossier_id: str, vu: str = "") -> Response:
+    """Fragment HTMX du suivi, ou 204 si la page montre déjà cet état (`vu`)."""
+    dossier = _sent_dossier_or_404(dossier_id)
+    tracking = _tracking(dossier)
+    if vu == f"{tracking['step']}-{tracking['analyse']}":
+        return Response(status_code=204)
+    return templates.TemplateResponse(request, "_suivi.html", {"dossier": dossier, **tracking})
 
 
 def _sent_dossier_or_404(dossier_id: str) -> dict:
@@ -137,6 +174,7 @@ def _render_profile(
     request: Request,
     dossier: dict,
     profile: ProjectProfile | None,
+    analyse: str = "faite",
     validated: bool = False,
     errors: list[str] | None = None,
     date_debut: str | None = None,
@@ -148,6 +186,7 @@ def _render_profile(
     context = {
         "dossier": dossier,
         "profile": profile,
+        "analyse": analyse,
         "valide": validated,
         "errors": errors,
         "date_debut": date_debut,
@@ -157,19 +196,19 @@ def _render_profile(
 
 @app.get("/consultant", response_class=HTMLResponse)
 def list_sent_dossiers(request: Request) -> HTMLResponse:
-    root = app.state.dossiers_root
-    sent = [
-        (dossier, graph.read_profile(dossiers.database_path(root), dossier["id"]))
-        for dossier in dossiers.list_sent_dossiers(root)
-    ]
+    sent = []
+    for dossier in dossiers.list_sent_dossiers(app.state.dossiers_root):
+        progress = _progress(dossier["id"])
+        sent.append((dossier, dossiers.analysis_status(dossier, progress), progress.validated))
     return templates.TemplateResponse(request, "consultant.html", {"dossiers": sent})
 
 
 @app.get("/consultant/{dossier_id}", response_class=HTMLResponse)
 def show_profile(request: Request, dossier_id: str) -> HTMLResponse:
     dossier = _sent_dossier_or_404(dossier_id)
-    profile, validated = graph.read_profile(dossiers.database_path(app.state.dossiers_root), dossier_id)
-    return _render_profile(request, dossier, profile, validated)
+    progress = _progress(dossier_id)
+    analyse = dossiers.analysis_status(dossier, progress)
+    return _render_profile(request, dossier, progress.profile, analyse, progress.validated)
 
 
 @app.post("/consultant/{dossier_id}/analyse")
@@ -178,7 +217,7 @@ def analyze_dossier(request: Request, dossier_id: str):
     dossier = _sent_dossier_or_404(dossier_id)
     error = dossiers.analyze_dossier(app.state.dossiers_root, dossier_id)
     if error:
-        return _render_profile(request, dossier, None, errors=[error])
+        return _render_profile(request, dossier, None, "echouee", errors=[error])
     return RedirectResponse(f"/consultant/{dossier_id}", status_code=303)
 
 
@@ -193,20 +232,18 @@ def validate_profile(
     mots_cles_en: list[str] = Form([]),
 ):
     dossier = _sent_dossier_or_404(dossier_id)
-    database = dossiers.database_path(app.state.dossiers_root)
-    proposed, validated = graph.read_profile(database, dossier_id)
-    if proposed and not validated:
-        profile, errors = correct_profile(proposed, objectif, date_debut, verrous, mots_cles_fr, mots_cles_en)
+    progress = _progress(dossier_id)
+    if progress.profile and not progress.validated:
+        profile, errors = correct_profile(progress.profile, objectif, date_debut, verrous, mots_cles_fr, mots_cles_en)
         if errors:
             return _render_profile(request, dossier, profile, errors=errors, date_debut=date_debut)
-        graph.validate_profile(database, dossier_id, profile)
+        graph.validate_profile(dossiers.database_path(app.state.dossiers_root), dossier_id, profile)
     return RedirectResponse(f"/consultant/{dossier_id}", status_code=303)
 
 
 @app.post("/consultant/{dossier_id}/profil/rouvrir")
 def reopen_profile(dossier_id: str) -> RedirectResponse:
     _sent_dossier_or_404(dossier_id)
-    database = dossiers.database_path(app.state.dossiers_root)
-    if graph.read_profile(database, dossier_id).validated:
-        graph.reopen_profile(database, dossier_id)
+    if _progress(dossier_id).validated:
+        graph.reopen_profile(dossiers.database_path(app.state.dossiers_root), dossier_id)
     return RedirectResponse(f"/consultant/{dossier_id}", status_code=303)

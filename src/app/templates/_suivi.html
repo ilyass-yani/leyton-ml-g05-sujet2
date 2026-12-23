@@ -1,0 +1,28 @@
+{# Remplacé seulement quand l'état change : le serveur répond 204 tant que `vu` est encore l'état actuel. #}
+<div {% if step != "valide" -%}
+     hx-get="/dossiers/{{ dossier.id }}/suivi?vu={{ step }}-{{ analyse }}" hx-trigger="every 3s" hx-swap="outerHTML"
+     {%- endif %}>
+  <h2>Avancement</h2>
+  <ol>
+    {% for label in steps.values() %}
+    <li {{ 'aria-current="step"' | safe if loop.index0 == reached }}>
+      {{ label }} : {{ "fait" if loop.index0 <= reached else "à venir" }}
+    </li>
+    {% endfor %}
+  </ol>
+  {% if analyse == "en_cours" %}
+  <p>Analyse de vos documents en cours. Cette page se met à jour toute seule.</p>
+  {% elif analyse == "en_retard" %}
+  <p>
+    L'analyse prend plus de temps que prévu. Votre dossier est bien enregistré : vous pouvez fermer cette page
+    et revenir plus tard.
+  </p>
+  {% elif analyse == "echouee" %}
+  <p>
+    L'analyse de vos documents a rencontré un problème. Votre consultant peut la relancer. Votre dossier est bien
+    enregistré : vous pouvez fermer cette page et revenir plus tard.
+  </p>
+  {% elif step == "analyse" %}
+  <p>Vos documents sont analysés. Votre consultant prend la suite.</p>
+  {% endif %}
+</div>
