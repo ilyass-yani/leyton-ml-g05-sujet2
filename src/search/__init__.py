@@ -4,6 +4,7 @@ from .client import search
 from .providers import (
     ArxivProvider,
     CrossrefProvider,
+    EpoOpsProvider,
     HalProvider,
     OpenAlexProvider,
     SearchError,
@@ -15,6 +16,7 @@ from .providers import (
 __all__ = [
     "ArxivProvider",
     "CrossrefProvider",
+    "EpoOpsProvider",
     "HalProvider",
     "OpenAlexProvider",
     "SearchError",

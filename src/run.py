@@ -17,6 +17,7 @@ from src.search.doi_check import verify_sources
 from src.search.providers import (
     ArxivProvider,
     CrossrefProvider,
+    EpoOpsProvider,
     HalProvider,
     OpenAlexProvider,
     SearchError,
@@ -37,6 +38,7 @@ DOSSIERS = {
 PROVIDERS = {
     "openalex": OpenAlexProvider,
     "crossref": CrossrefProvider,
+    "epo_ops": EpoOpsProvider,
     "semantic_scholar": SemanticScholarProvider,
     "arxiv": ArxivProvider,
     "hal": HalProvider,
@@ -82,7 +84,11 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 def _provider_chain(primary: str) -> list[SearchProvider]:
     names = [primary] + [name for name in RESEARCH_PROVIDERS if name != primary]
-    return [PROVIDERS[name]() for name in names]
+    providers = [PROVIDERS[name]() for name in names]
+    epo = EpoOpsProvider()
+    if primary != "epo_ops" and epo.configured:
+        providers.append(epo)
+    return providers
 
 
 def _write_json(path: Path, payload: object) -> None:

@@ -117,9 +117,14 @@ def _to_source(source_id: str, result: SearchResult) -> tuple[Source, str | None
         published=published,
         abstract=result.abstract.strip() if result.abstract and result.abstract.strip() else None,
         doi=doi,
+        patent_number=result.identifier if result.provider == "epo_ops" else None,
         url=result.url or (f"https://doi.org/{doi}" if doi else None),
     )
-    provider_identifier = result.identifier if result.identifier and not doi else None
+    provider_identifier = (
+        result.identifier
+        if result.identifier and not doi and result.provider != "epo_ops"
+        else None
+    )
     return source, provider_identifier
 
 
@@ -239,8 +244,13 @@ def collect_candidates(
     by_title: dict[str, str] = {}
     for query_index, _, result in records:
         doi_key = _doi_key(result)
+        patent_key = (
+            f"patent:{result.identifier.casefold()}"
+            if result.provider == "epo_ops" and result.identifier
+            else None
+        )
         title_key = _title_key(result)
-        key = by_doi.get(doi_key) if doi_key else None
+        key = by_doi.get(doi_key) if doi_key else patent_key
         if key is None and title_key:
             title_match = by_title.get(title_key)
             if title_match:
@@ -248,7 +258,7 @@ def collect_candidates(
                 if not doi_key or not existing_doi or doi_key == existing_doi:
                     key = title_match
         if key is None:
-            key = doi_key or title_key or _key(result)
+            key = doi_key or patent_key or title_key or _key(result)
         if not key:
             key = "record:" + hashlib.sha256(repr(result).encode("utf-8")).hexdigest()
         current = merged.get(key)
@@ -256,7 +266,7 @@ def collect_candidates(
             merged[key] = (result, [queries[query_index].query_id])
             if doi_key:
                 by_doi[doi_key] = key
-            if title_key:
+            if title_key and result.provider != "epo_ops":
                 by_title[title_key] = key
             continue
         previous, query_ids = current
@@ -266,7 +276,7 @@ def collect_candidates(
         )
         if doi_key:
             by_doi[doi_key] = key
-        if title_key:
+        if title_key and result.provider != "epo_ops":
             by_title[title_key] = key
 
     candidates = []

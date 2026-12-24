@@ -6,7 +6,7 @@ La recherche démarre après validation du profil consultant. `generate_queries`
 
 ## APIs interrogées
 
-OpenAlex, Semantic Scholar, arXiv et HAL disposent chacun d'un nœud LangGraph. Les fournisseurs travaillent en parallèle; les requêtes d'un même fournisseur restent séquentielles afin de respecter les débits. Chaque appel utilise un cache par requête et fournisseur. Une erreur de fournisseur reste visible et n'interrompt pas les autres nœuds. Les appels échoués ne sont pas mis en cache.
+OpenAlex, Semantic Scholar, arXiv et HAL disposent chacun d'un nœud LangGraph. EPO OPS ajoute un nœud brevet lorsque ses deux identifiants sont configurés. Les fournisseurs travaillent en parallèle; les requêtes d'un même fournisseur restent séquentielles afin de respecter les débits. Chaque appel utilise un cache par requête et fournisseur. Une erreur de fournisseur reste visible et n'interrompt pas les autres nœuds. Les appels échoués ne sont pas mis en cache.
 
 | Base | Requête/API | Date conservée | Débit local |
 |---|---|---|---|
@@ -14,8 +14,11 @@ OpenAlex, Semantic Scholar, arXiv et HAL disposent chacun d'un nœud LangGraph. 
 | Semantic Scholar | `GET /graph/v1/paper/search`, avec les champs titre, abstract, auteurs, année, date, identifiants et URL | `publicationDate`, repli à l'année | maximum local 1 requête/s; clé facultative via `SEMANTIC_SCHOLAR_API_KEY` |
 | arXiv | `GET /api/query?search_query=all:...`; flux Atom | date de publication complète | un appel toutes les 3 secondes, sérialisé globalement |
 | HAL | `GET /search/` avec une requête Solr sur le titre ou le résumé | année produite, sauf date plus précise dans la réponse | réponse plafonnée à 100 notices |
+| EPO OPS | OAuth2 client credentials, puis `GET /published-data/search/biblio,abstract?q=ti=...` | date de publication de la notice ; numéro, titre, résumé, lien Espacenet | nœud activé si `EPO_OPS_KEY` et `EPO_OPS_SECRET` sont présents ; réponse XML et token mis en cache |
 
 Les limites d'API changent : les délais ci-dessus sont des protections locales conservatrices, pas une garantie de quota. Les documentations consultées et les essais du 24/12/2026 sont dans [sources.md](./sources.md).
+
+Le connecteur EPO limite le résultat avec l'en-tête `Range`, met en cache le jeton jusqu'à son expiration et utilise le numéro de publication comme identité afin de ne pas fusionner deux brevets partageant un titre.
 
 Crossref n'est pas un fournisseur de collecte dans cette étape; son interrogation par DOI relève du contrôle US-07.
 

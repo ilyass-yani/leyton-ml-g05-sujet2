@@ -1,3 +1,4 @@
+import base64
 import json
 import tempfile
 import unittest
@@ -8,6 +9,7 @@ from urllib.parse import parse_qs, urlsplit
 from src.search import (
     ArxivProvider,
     CrossrefProvider,
+    EpoOpsProvider,
     HalProvider,
     OpenAlexProvider,
     SearchError,
@@ -114,6 +116,45 @@ class SearchProviderTests(unittest.TestCase):
         result = CrossrefProvider(transport).lookup_doi("10.9999/inexistant")
 
         self.assertIsNone(result)
+
+    def test_epo_ops_authenticates_and_parses_bibliographic_search(self) -> None:
+        token_transport = Mock(
+            return_value=json_bytes({"access_token": "access-token", "expires_in": "3600"})
+        )
+        transport = Mock(return_value=fixture_response("epo_response.xml"))
+        provider = EpoOpsProvider(
+            transport=transport,
+            api_key="client-key",
+            api_secret="client-secret",
+            token_transport=token_transport,
+        )
+
+        results = provider.search("machine vision", limit=5)
+        provider.search("machine vision", limit=5)
+
+        token_request = token_transport.call_args
+        authorization = token_request.args[1]["Authorization"]
+        expected = base64.b64encode(b"client-key:client-secret").decode("ascii")
+        self.assertEqual(authorization, f"Basic {expected}")
+        self.assertEqual(token_request.args[2], b"grant_type=client_credentials")
+        self.assertEqual(token_transport.call_count, 1)
+        url = transport.call_args.args[0]
+        headers = transport.call_args.args[1]
+        self.assertEqual(parse_qs(urlsplit(url).query), {"q": ["ti=machine vision"]})
+        self.assertEqual(headers["Authorization"], "Bearer access-token")
+        self.assertEqual(headers["Range"], "1-5")
+        self.assertEqual(len(results), 1)
+        self.assertEqual(results[0].title, "Imaging for inspection")
+        self.assertEqual(results[0].published, "2022-03-17")
+        self.assertEqual(results[0].identifier, "EP1234567A1")
+        self.assertIn("pn%3DEP1234567A1", results[0].url)
+        self.assertIn("detecting defects", results[0].abstract)
+
+    def test_epo_ops_requires_both_credentials(self) -> None:
+        provider = EpoOpsProvider(api_key="client-key", api_secret="")
+
+        with self.assertRaisesRegex(SearchError, "EPO_OPS_KEY and EPO_OPS_SECRET"):
+            provider.search("machine vision")
 
     def test_semantic_scholar_sends_optional_api_key(self) -> None:
         transport = Mock(

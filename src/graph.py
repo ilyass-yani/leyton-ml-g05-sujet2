@@ -26,6 +26,7 @@ from src.search.prior_art import filter_prior_art
 from src.search.providers import (
     ArxivProvider,
     CrossrefProvider,
+    EpoOpsProvider,
     HalProvider,
     OpenAlexProvider,
     SearchError,
@@ -59,7 +60,16 @@ class SearchReview(NamedTuple):
 
 
 def _research_providers() -> list[SearchProvider]:
-    return [OpenAlexProvider(), SemanticScholarProvider(), ArxivProvider(), HalProvider()]
+    providers: list[SearchProvider] = [
+        OpenAlexProvider(),
+        SemanticScholarProvider(),
+        ArxivProvider(),
+        HalProvider(),
+    ]
+    epo = EpoOpsProvider()
+    if epo.configured:
+        providers.append(epo)
+    return providers
 
 
 def _analyze(state: DossierState, runtime: Runtime[Context]) -> DossierState:

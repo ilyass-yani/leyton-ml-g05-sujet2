@@ -24,6 +24,7 @@ from src.models import EvidenceClaim
 from src.run import run_pipeline
 from src.search.collection import collect_candidates
 from src.search.providers import SearchError, SearchResult
+from src.search.prior_art import filter_prior_art
 from src.search.queries import generate_queries
 from src.search.rerank import rank_candidates, tokenize
 
@@ -228,6 +229,70 @@ class Phase2PipelineTests(unittest.TestCase):
             "openalex, semantic_scholar, arxiv",
         )
 
+    def test_collector_keeps_distinct_patents_and_filters_them_by_publication_date(self) -> None:
+        profile = RuleBasedProfileExtractor().extract(
+            "d1",
+            ingest_directory(
+                Path(__file__).parents[1] / "data/dossiers/dev/d1-vision-industrielle",
+                "d1",
+            ).documents,
+        )
+
+        class PatentProvider:
+            name = "epo_ops"
+
+            def search(self, _query: str, _limit: int = 10) -> list[SearchResult]:
+                return [
+                    SearchResult(
+                        provider=self.name,
+                        title="Imaging for inspection",
+                        abstract="A patent abstract.",
+                        authors=(),
+                        year=2024,
+                        identifier="EP1234567A1",
+                        url="https://worldwide.espacenet.com/patent/search?q=pn%3DEP1234567A1",
+                        published="2024-03-17",
+                    ),
+                    SearchResult(
+                        provider=self.name,
+                        title="Imaging for inspection",
+                        abstract="A distinct patent abstract.",
+                        authors=(),
+                        year=2026,
+                        identifier="EP7654321A1",
+                        url="https://worldwide.espacenet.com/patent/search?q=pn%3DEP7654321A1",
+                        published="2026-03-17",
+                    ),
+                ]
+
+        with tempfile.TemporaryDirectory() as directory:
+            collection = collect_candidates(
+                profile,
+                providers=[PatentProvider()],
+                cache_dir=directory,
+                query_limit=1,
+            )
+
+        self.assertEqual(len(collection.candidates), 2)
+        self.assertEqual(
+            {candidate.source.patent_number for candidate in collection.candidates},
+            {"EP1234567A1", "EP7654321A1"},
+        )
+        source = collection.candidates[0].source
+        self.assertEqual(source.provider, "epo_ops")
+        self.assertEqual(source.title, "Imaging for inspection")
+        self.assertEqual(source.abstract, "A patent abstract.")
+        self.assertEqual(source.published, "2024-03-17")
+        self.assertIn("espacenet.com", source.url)
+        eligible = filter_prior_art(
+            [candidate.source for candidate in collection.candidates],
+            profile.date_debut.value if profile.date_debut else None,
+        )
+        self.assertEqual(
+            [source.patent_number for source in eligible.eligible],
+            ["EP1234567A1"],
+        )
+
     def test_bm25_and_report_exports_are_reproducible_and_metadata_based(self) -> None:
         ingestion = ingest_directory(
             Path(__file__).parents[1] / "data/dossiers/dev/d1-vision-industrielle",
@@ -291,7 +356,7 @@ class Phase2PipelineTests(unittest.TestCase):
         class DoiProvider:
             name = "fixture"
 
-            def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+            def search(self, _query: str, _limit: int = 10) -> list[SearchResult]:
                 return [
                     SearchResult(
                         provider=self.name,

@@ -15,6 +15,7 @@ from typing import Callable, Sequence
 from .providers import (
     ArxivProvider,
     CrossrefProvider,
+    EpoOpsProvider,
     HalProvider,
     OpenAlexProvider,
     SearchError,
@@ -25,13 +26,17 @@ from .providers import (
 
 
 def _default_providers() -> tuple[SearchProvider, ...]:
-    return (
+    providers: list[SearchProvider] = [
         OpenAlexProvider(),
         CrossrefProvider(),
         SemanticScholarProvider(),
         ArxivProvider(),
         HalProvider(),
-    )
+    ]
+    epo = EpoOpsProvider()
+    if epo.configured:
+        providers.append(epo)
+    return tuple(providers)
 
 
 def _cache_path(cache_dir: Path, query: str, limit: int, names: tuple[str, ...]) -> Path:
@@ -91,7 +96,9 @@ def _deduplicate(results: Sequence[SearchResult]) -> list[SearchResult]:
     for result in results:
         identifier = result.identifier or ""
         doi_match = re.search(r"(10\.\d{4,9}/\S+)", identifier, re.IGNORECASE)
-        if doi_match:
+        if result.provider == "epo_ops" and identifier:
+            key = f"patent:{identifier.casefold()}"
+        elif doi_match:
             key = f"doi:{doi_match.group(1).rstrip('.,;)]}').casefold()}"
         elif result.title:
             normalized_title = " ".join(

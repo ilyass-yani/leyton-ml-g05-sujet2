@@ -200,11 +200,22 @@ class ConsultantTest(unittest.TestCase):
         self.assertIn("Publication fictive commune", page)
         self.assertIn("hal: HTTP 503", page)
 
+    def test_epo_provider_joins_search_fanout_only_when_configured(self) -> None:
+        with patch("src.graph.EpoOpsProvider") as provider:
+            provider.return_value.name = "epo_ops"
+            provider.return_value.configured = False
+            without_credentials = graph._research_providers()
+            provider.return_value.configured = True
+            with_credentials = graph._research_providers()
+
+        self.assertNotIn("epo_ops", [item.name for item in without_credentials])
+        self.assertIn("epo_ops", [item.name for item in with_credentials])
+
     def test_unknown_doi_is_excluded_and_explained_to_consultant(self) -> None:
         class Provider:
             name = "openalex"
 
-            def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+            def search(self, _query: str, _limit: int = 10) -> list[SearchResult]:
                 return [
                     SearchResult(
                         provider=self.name,
@@ -232,12 +243,42 @@ class ConsultantTest(unittest.TestCase):
         self.assertTrue(any("absent du registre Crossref" in item for item in search.warnings))
         self.assertIn("absent du registre Crossref", self.page(dossier_id))
 
+    def test_patent_result_shows_number_abstract_and_espacenet_link(self) -> None:
+        class PatentProvider:
+            name = "epo_ops"
+
+            def search(self, _query: str, _limit: int = 10) -> list[SearchResult]:
+                return [
+                    SearchResult(
+                        provider=self.name,
+                        title="Imaging for inspection",
+                        abstract="Résumé du brevet.",
+                        authors=(),
+                        year=2022,
+                        identifier="EP1234567A1",
+                        url="https://worldwide.espacenet.com/patent/search?q=pn%3DEP1234567A1",
+                        published="2022-03-17",
+                    )
+                ]
+
+        self.search_patcher.stop()
+        with patch("src.graph._research_providers", return_value=[PatentProvider()]):
+            dossier_id = self.send()
+            self.validate(dossier_id)
+
+        page = self.page(dossier_id)
+        self.assertIn("EP1234567A1", page)
+        self.assertIn("2022-03-17", page)
+        self.assertIn("Résumé du brevet.", page)
+        self.assertIn("Voir sur Espacenet", page)
+        self.assertIn("worldwide.espacenet.com", page)
+
     def test_future_search_source_is_excluded_and_explained_to_consultant(self) -> None:
         class Provider:
             def __init__(self, name: str) -> None:
                 self.name = name
 
-            def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+            def search(self, _query: str, _limit: int = 10) -> list[SearchResult]:
                 return [
                     SearchResult(
                         provider=self.name,

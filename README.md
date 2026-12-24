@@ -41,7 +41,7 @@ Application web (FastAPI + Jinja2 + HTMX), à ouvrir sur http://127.0.0.1:8000 :
 .venv\Scripts\python -m uvicorn src.app.main:app --reload
 ```
 
-Quand le consultant valide un profil complet, l'application lance la recherche multi-bases et affiche les notices et les erreurs éventuelles. Les filtres d'antériorité et les contrôles DOI indiquent aussi les sources écartées.
+Quand le consultant valide un profil complet, l'application lance la recherche multi-bases et affiche les notices et les erreurs éventuelles. Les filtres d'antériorité et les contrôles DOI indiquent aussi les sources écartées. EPO OPS ajoute les brevets lorsque les variables `EPO_OPS_KEY` et `EPO_OPS_SECRET` sont configurées.
 
 Recherche seule :
 

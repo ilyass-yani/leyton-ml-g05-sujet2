@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import base64
 import json
 import os
 import re
@@ -19,6 +20,7 @@ from typing import Callable, Mapping, Protocol
 DEFAULT_TIMEOUT = 15.0
 USER_AGENT = "leyton-ml-g05-sujet2/0.1 (student research prototype)"
 Transport = Callable[[str, Mapping[str, str], float], bytes]
+PostTransport = Callable[[str, Mapping[str, str], bytes, float], bytes]
 _ARXIV_REQUEST_LOCK = threading.Lock()
 _ARXIV_LAST_REQUEST = 0.0
 _OPENALEX_REQUEST_LOCK = threading.Lock()
@@ -92,6 +94,27 @@ def _http_get(
         headers={"User-Agent": USER_AGENT, **headers},
         method="GET",
     )
+    try:
+        with urllib.request.urlopen(request, timeout=timeout) as response:
+            return response.read()
+    except urllib.error.HTTPError as error:
+        raise SearchError(
+            f"HTTP {error.code} from {urllib.parse.urlsplit(url).netloc}",
+            status_code=error.code,
+        ) from error
+    except (urllib.error.URLError, TimeoutError) as error:
+        raise SearchError(
+            f"Request to {urllib.parse.urlsplit(url).netloc} failed: {error.reason if isinstance(error, urllib.error.URLError) else error}"
+        ) from error
+
+
+def _http_post(
+    url: str,
+    headers: Mapping[str, str],
+    data: bytes,
+    timeout: float = DEFAULT_TIMEOUT,
+) -> bytes:
+    request = urllib.request.Request(url, data=data, headers=headers, method="POST")
     try:
         with urllib.request.urlopen(request, timeout=timeout) as response:
             return response.read()
@@ -311,6 +334,201 @@ def _crossref_result(item: object) -> SearchResult:
         identifier=doi,
         url=url_value or (f"https://doi.org/{doi}" if doi else None),
     )
+
+
+class EpoOpsProvider(_Provider):
+    name = "epo_ops"
+    token_endpoint = "https://ops.epo.org/3.2/auth/accesstoken"
+    endpoint = "https://ops.epo.org/3.2/rest-services/published-data/search/biblio,abstract"
+    espacenet_endpoint = "https://worldwide.espacenet.com/patent/search"
+
+    def __init__(
+        self,
+        transport: Transport | None = None,
+        timeout: float = DEFAULT_TIMEOUT,
+        api_key: str | None = None,
+        api_secret: str | None = None,
+        token_transport: PostTransport | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        super().__init__(transport, timeout)
+        self._api_key = api_key if api_key is not None else os.getenv("EPO_OPS_KEY")
+        self._api_secret = api_secret if api_secret is not None else os.getenv("EPO_OPS_SECRET")
+        self._token_transport = token_transport or _http_post
+        self._clock = clock
+        self._token: str | None = None
+        self._token_expires_at = 0.0
+        self._token_lock = threading.Lock()
+
+    @property
+    def configured(self) -> bool:
+        return bool(self._api_key and self._api_secret)
+
+    def _access_token(self) -> str:
+        if not self.configured:
+            raise SearchError("EPO_OPS_KEY and EPO_OPS_SECRET must be configured")
+        with self._token_lock:
+            if self._token and self._clock() < self._token_expires_at:
+                return self._token
+            credentials = base64.b64encode(
+                f"{self._api_key}:{self._api_secret}".encode("utf-8")
+            ).decode("ascii")
+            headers = {
+                "Authorization": f"Basic {credentials}",
+                "Content-Type": "application/x-www-form-urlencoded",
+            }
+            try:
+                payload = json.loads(
+                    self._token_transport(
+                        self.token_endpoint,
+                        headers,
+                        b"grant_type=client_credentials",
+                        self._timeout,
+                    ).decode("utf-8")
+                )
+            except (UnicodeDecodeError, json.JSONDecodeError) as error:
+                raise SearchError("EPO OPS OAuth endpoint returned invalid JSON") from error
+            if not isinstance(payload, dict):
+                raise SearchError("EPO OPS OAuth endpoint returned an unexpected response")
+            token = _text(payload.get("access_token"))
+            expires_in = payload.get("expires_in")
+            if isinstance(expires_in, str):
+                try:
+                    expires_in = float(expires_in)
+                except ValueError:
+                    expires_in = None
+            if (
+                not token
+                or not isinstance(expires_in, (int, float))
+                or isinstance(expires_in, bool)
+                or expires_in <= 0
+            ):
+                raise SearchError("EPO OPS OAuth response has no valid access token")
+            self._token = token
+            self._token_expires_at = self._clock() + max(1.0, float(expires_in) - 30.0)
+            return token
+
+    def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+        query = _validate_search(query, limit)
+        token = self._access_token()
+        params = {"q": f"ti={query}"}
+        url = f"{self.endpoint}?{urllib.parse.urlencode(params)}"
+        payload = self._get(
+            url,
+            {
+                "Accept": "application/exchange+xml",
+                "Authorization": f"Bearer {token}",
+                "Range": f"1-{limit}",
+            },
+        )
+        try:
+            root = ET.fromstring(payload)
+        except ET.ParseError as error:
+            raise SearchError("EPO OPS returned invalid XML") from error
+        records = []
+        for document in root.iter():
+            if _xml_local_name(document.tag) != "exchange-document":
+                continue
+            record = _epo_result(document)
+            if record is None:
+                raise SearchError(
+                    "EPO OPS returned a patent without its number, title, publication date, or abstract"
+                )
+            records.append(record)
+        return records
+
+
+def _xml_local_name(tag: str) -> str:
+    return tag.rsplit("}", 1)[-1]
+
+
+def _xml_text(element: ET.Element, name: str) -> str | None:
+    for child in element.iter():
+        if _xml_local_name(child.tag) == name:
+            return _text(" ".join("".join(child.itertext()).split()))
+    return None
+
+
+def _epo_publication_date(value: str | None) -> str | None:
+    if value is None:
+        return None
+    compact = value.strip()
+    if compact.isdigit() and len(compact) in {4, 6, 8}:
+        compact = f"{compact[:4]}-{compact[4:6]}-{compact[6:]}" if len(compact) == 8 else (
+            f"{compact[:4]}-{compact[4:]}" if len(compact) == 6 else compact
+        )
+    return _publication_date(compact)
+
+
+def _epo_result(document: ET.Element) -> SearchResult | None:
+    titles = [
+        child
+        for child in document.iter()
+        if _xml_local_name(child.tag) == "invention-title"
+    ]
+    title_element = next(
+        (
+            item
+            for item in titles
+            if item.attrib.get("lang") == "en"
+            or item.attrib.get("{http://www.w3.org/XML/1998/namespace}lang") == "en"
+        ),
+        titles[0] if titles else None,
+    )
+    title = _text(" ".join("".join(title_element.itertext()).split())) if title_element is not None else None
+    abstract_element = next(
+        (child for child in document.iter() if _xml_local_name(child.tag) == "abstract"),
+        None,
+    )
+    abstract = (
+        _text(" ".join("".join(abstract_element.itertext()).split()))
+        if abstract_element is not None
+        else None
+    )
+    publication_reference = next(
+        (child for child in document.iter() if _xml_local_name(child.tag) == "publication-reference"),
+        None,
+    )
+    document_id = None
+    if publication_reference is not None:
+        document_ids = [
+            child
+            for child in publication_reference.iter()
+            if _xml_local_name(child.tag) == "document-id"
+        ]
+        document_id = next(
+            (item for item in document_ids if item.attrib.get("document-id-type") == "docdb"),
+            document_ids[0] if document_ids else None,
+        )
+    country = _xml_text(document_id, "country") if document_id is not None else None
+    number = _xml_text(document_id, "doc-number") if document_id is not None else None
+    kind = _xml_text(document_id, "kind") if document_id is not None else None
+    published = _epo_publication_date(
+        _xml_text(document_id, "date") if document_id is not None else None
+    )
+    attributes = document.attrib
+    country = country or attributes.get("country")
+    number = number or attributes.get("doc-number")
+    kind = kind or attributes.get("kind")
+    if not published:
+        published = _epo_publication_date(attributes.get("date"))
+    if not country or not number:
+        return None
+    publication_number = number if number.upper().startswith(country.upper()) else country + number
+    patent_number = f"{publication_number}{kind or ''}"
+    if not title or not abstract or not published:
+        return None
+    return SearchResult(
+        provider=EpoOpsProvider.name,
+        title=title,
+        abstract=abstract,
+        authors=(),
+        year=int(published[:4]),
+        identifier=patent_number,
+        url=f"{EpoOpsProvider.espacenet_endpoint}?{urllib.parse.urlencode({'q': f'pn={patent_number}'})}",
+        published=published,
+    )
+
 
 class SemanticScholarProvider(_Provider):
     name = "semantic_scholar"

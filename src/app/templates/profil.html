@@ -128,6 +128,11 @@
       {{ source.title }} — {{ source.provider }}
       {% if source.published %}, {{ source.published }}{% endif %}
       {% if source.doi %} (DOI : {{ source.doi }}){% endif %}
+      {% if source.patent_number %}
+      <p>Brevet {{ source.patent_number }}.</p>
+      {% if source.abstract %}<p>Résumé : {{ source.abstract }}</p>{% endif %}
+      {% if source.url %}<a href="{{ source.url }}" rel="noopener noreferrer" target="_blank">Voir sur Espacenet</a>{% endif %}
+      {% endif %}
     </li>
     {% endfor %}
   </ul>
