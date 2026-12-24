@@ -260,35 +260,57 @@ class CrossrefProvider(_Provider):
             raise SearchError("Crossref returned an unexpected response shape")
         message = payload.get("message")
         items = message.get("items") if isinstance(message, dict) else None
+        if items is None and isinstance(message, dict) and message.get("DOI"):
+            items = [message]
         if not isinstance(items, list):
             raise SearchError("Crossref returned an unexpected response shape")
-        records: list[SearchResult] = []
-        for item in items:
-            if not isinstance(item, dict):
-                raise SearchError("Crossref returned a malformed work record")
-            titles = item.get("title") or []
-            title = _text(titles[0]) if isinstance(titles, list) and titles else None
-            author_items = item.get("author") or []
-            authors = tuple(
-                name
-                for author in author_items
-                if isinstance(author, dict)
-                and (name := _text(" ".join(filter(None, (author.get("given"), author.get("family"))))))
+        return [_crossref_result(item) for item in items]
+
+    def lookup_doi(self, doi: str) -> SearchResult | None:
+        """Look up one exact DOI; a Crossref 404 is a normal not-found result."""
+        if not isinstance(doi, str) or not re.fullmatch(r"10\.\d{4,9}/\S+", doi):
+            raise ValueError("doi must be a valid DOI")
+        encoded_doi = urllib.parse.quote(doi, safe="/")
+        try:
+            payload = self._json(
+                f"{self.endpoint}/{encoded_doi}",
+                {"Accept": "application/json"},
             )
-            doi = _text(item.get("DOI"))
-            url_value = _text(item.get("URL"))
-            records.append(
-                SearchResult(
-                    provider=self.name,
-                    title=title,
-                    abstract=_text(item.get("abstract")),
-                    authors=authors,
-                    year=_crossref_year(item),
-                    identifier=doi,
-                    url=url_value or (f"https://doi.org/{doi}" if doi else None),
-                )
-            )
-        return records
+        except SearchError as error:
+            if error.status_code == 404:
+                return None
+            raise
+        if not isinstance(payload, dict) or not isinstance(payload.get("message"), dict):
+            raise SearchError("Crossref returned an unexpected DOI response shape")
+        record = payload["message"]
+        if not record.get("DOI"):
+            raise SearchError("Crossref DOI response has no DOI")
+        return _crossref_result(record)
+
+
+def _crossref_result(item: object) -> SearchResult:
+    if not isinstance(item, dict):
+        raise SearchError("Crossref returned a malformed work record")
+    titles = item.get("title") or []
+    title = _text(titles[0]) if isinstance(titles, list) and titles else None
+    author_items = item.get("author") or []
+    authors = tuple(
+        name
+        for author in author_items
+        if isinstance(author, dict)
+        and (name := _text(" ".join(filter(None, (author.get("given"), author.get("family"))))))
+    )
+    doi = _text(item.get("DOI"))
+    url_value = _text(item.get("URL"))
+    return SearchResult(
+        provider=CrossrefProvider.name,
+        title=title,
+        abstract=_text(item.get("abstract")),
+        authors=authors,
+        year=_crossref_year(item),
+        identifier=doi,
+        url=url_value or (f"https://doi.org/{doi}" if doi else None),
+    )
 
 class SemanticScholarProvider(_Provider):
     name = "semantic_scholar"

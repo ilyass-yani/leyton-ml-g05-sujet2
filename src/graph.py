@@ -21,8 +21,17 @@ from langgraph.types import Command, interrupt
 from src.ingestion import RuleBasedProfileExtractor, ingest_file
 from src.models import DateClaim, DossierState, EvidenceClaim, PassageRef, ProjectProfile, Source
 from src.search.collection import collect_candidates
-from src.search.providers import ArxivProvider, HalProvider, OpenAlexProvider, SearchError, SearchProvider, SemanticScholarProvider
+from src.search.doi_check import verify_sources
 from src.search.prior_art import filter_prior_art
+from src.search.providers import (
+    ArxivProvider,
+    CrossrefProvider,
+    HalProvider,
+    OpenAlexProvider,
+    SearchError,
+    SearchProvider,
+    SemanticScholarProvider,
+)
 
 # Seuls types de src/models.py que LangGraph a le droit de relire : à compléter quand l'état en contient d'autres.
 _SERDE = JsonPlusSerializer(
@@ -86,13 +95,21 @@ def _search_sources(state: DossierState, runtime: Runtime[Context]) -> DossierSt
         [candidate.source for candidate in collection.candidates],
         profile.date_debut.value if profile.date_debut else None,
     )
+    doi_results = verify_sources(
+        prior_art.eligible,
+        CrossrefProvider(),
+        database.parent / "search-cache" / "crossref",
+    )
+    warnings = [f"{item.source_id}: {item.reason}" for item in prior_art.excluded]
+    warnings.extend(
+        f"{item.source_id} ({item.status}): {item.reason}"
+        for item in doi_results.excluded
+    )
     return {
         "step": "sources_trouvees",
-        "sources": prior_art.eligible,
+        "sources": doi_results.retained,
         "search_errors": collection.errors,
-        "source_warnings": [
-            f"{item.source_id}: {item.reason}" for item in prior_art.excluded
-        ],
+        "source_warnings": warnings,
     }
 
 

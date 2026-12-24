@@ -58,4 +58,4 @@ Le re-ranking intervient **après** la recherche large et le dédoublonnage : il
 
 ## Interfaces déjà présentes
 
-Les adaptateurs, le cache, la collecte LangGraph, les Sources normalisées, le filtre d'antériorité et la vérification Crossref sont dans `src/search/` et `src/graph.py`. Les références non vérifiées ne sont pas transmises aux étapes de rapport. EPO OPS exige des identifiants privés et reste à valider en ligne.
+Les adaptateurs, le cache, la collecte LangGraph, les Sources normalisées, le filtre d'antériorité et la vérification Crossref sont dans `src/search/` et `src/graph.py`. Les DOI inconnus ou incohérents ne sont pas transmis aux étapes de rapport. EPO OPS exige des identifiants privés et reste à valider en ligne.

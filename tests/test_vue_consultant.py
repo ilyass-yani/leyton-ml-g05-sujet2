@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 from sample_files import docx_bytes, pdf_bytes
@@ -170,7 +170,20 @@ class ConsultantTest(unittest.TestCase):
 
         self.search_patcher.stop()
         providers = [Provider(name) for name in ("openalex", "semantic_scholar", "arxiv", "hal")]
-        with patch("src.graph._research_providers", return_value=providers):
+        crossref = Mock()
+        crossref.lookup_doi.return_value = SearchResult(
+            provider="crossref",
+            title="Publication fictive commune",
+            abstract=None,
+            authors=(),
+            year=2024,
+            identifier="10.1234/example",
+            url="https://doi.org/10.1234/example",
+        )
+        with (
+            patch("src.graph._research_providers", return_value=providers),
+            patch("src.graph.CrossrefProvider", return_value=crossref),
+        ):
             dossier_id = self.send()
             self.validate(dossier_id)
 
@@ -186,6 +199,38 @@ class ConsultantTest(unittest.TestCase):
         page = self.page(dossier_id)
         self.assertIn("Publication fictive commune", page)
         self.assertIn("hal: HTTP 503", page)
+
+    def test_unknown_doi_is_excluded_and_explained_to_consultant(self) -> None:
+        class Provider:
+            name = "openalex"
+
+            def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+                return [
+                    SearchResult(
+                        provider=self.name,
+                        title="Référence inventée",
+                        abstract="Résumé.",
+                        authors=(),
+                        year=2024,
+                        identifier="10.9999/inexistant",
+                        url=None,
+                    )
+                ]
+
+        self.search_patcher.stop()
+        crossref = Mock()
+        crossref.lookup_doi.return_value = None
+        with (
+            patch("src.graph._research_providers", return_value=[Provider()]),
+            patch("src.graph.CrossrefProvider", return_value=crossref),
+        ):
+            dossier_id = self.send()
+            self.validate(dossier_id)
+
+        search = graph.read_search_results(dossiers.database_path(self.root), dossier_id)
+        self.assertEqual(search.sources, [])
+        self.assertTrue(any("absent du registre Crossref" in item for item in search.warnings))
+        self.assertIn("absent du registre Crossref", self.page(dossier_id))
 
     def test_future_search_source_is_excluded_and_explained_to_consultant(self) -> None:
         class Provider:

@@ -19,6 +19,10 @@ Les limites d'API changent : les délais ci-dessus sont des protections locales 
 
 Crossref n'est pas un fournisseur de collecte dans cette étape; son interrogation par DOI relève du contrôle US-07.
 
+## Vérification des DOI (US-07)
+
+Chaque notice portant un DOI est résolue par l'endpoint exact `GET /works/{doi}` de Crossref. Le DOI, le titre (normalisé pour ignorer la casse et la ponctuation) et l'année doivent correspondre; un DOI absent, une réponse incomplète, un désaccord de métadonnées ou une panne sont signalés et écartés des sources transmises au rapport. Les notices sans DOI restent distinctes et ne sont pas présentées comme vérifiées par Crossref. Les réponses positives et négatives sont cachées par DOI; les erreurs transitoires ne le sont pas.
+
 ## Normalisation et fusion
 
 Chaque adaptateur convertit les métadonnées disponibles en `SearchResult`; le collecteur produit ensuite le contrat partagé `Source`. Les dates gardent leur précision native (`AAAA`, `AAAA-MM` ou `AAAA-MM-JJ`); aucun jour ou mois n'est inventé. Les DOI sont normalisés en minuscules sans préfixe `doi.org`. Les doublons sont fusionnés d'abord par DOI; un titre normalisé peut relier une notice sans DOI à une notice DOI, mais deux DOI explicitement différents ne sont pas fusionnés sur le seul titre. Les champs absents peuvent être complétés à partir d'une notice jumelle; la provenance des requêtes et l'identifiant fournisseur restent auditables.

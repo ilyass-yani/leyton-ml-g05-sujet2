@@ -13,6 +13,7 @@ from pathlib import Path
 from src.generation import create_report, write_docx, write_markdown
 from src.ingestion import RuleBasedProfileExtractor, ingest_directory
 from src.search.collection import collect_candidates, write_candidates_jsonl
+from src.search.doi_check import verify_sources
 from src.search.providers import (
     ArxivProvider,
     CrossrefProvider,
@@ -149,10 +150,19 @@ def run_pipeline(
         [candidate.source for candidate in collection.candidates],
         profile.date_debut.value if profile.date_debut else None,
     )
-    eligible_ids = {source.source_id for source in prior_art.eligible}
+    doi_results = verify_sources(
+        prior_art.eligible,
+        CrossrefProvider(),
+        cache_path / "crossref",
+    )
+    retained_sources = {source.source_id: source for source in doi_results.retained}
     collection.candidates = [
-        candidate for candidate in collection.candidates if candidate.source_id in eligible_ids
+        candidate
+        for candidate in collection.candidates
+        if candidate.source_id in retained_sources
     ]
+    for candidate in collection.candidates:
+        candidate.source = retained_sources[candidate.source_id]
     candidates_path = artifact_root / "data/candidates" / f"{dossier_id}.jsonl"
     write_candidates_jsonl(collection, candidates_path)
     _log_step(
@@ -163,6 +173,7 @@ def run_pipeline(
         unique_candidates=len(collection.candidates),
         errors=collection.errors,
         prior_art_exclusions=[item.__dict__ for item in prior_art.excluded],
+        doi_exclusions=[item.__dict__ for item in doi_results.excluded],
         output=_display_path(candidates_path, artifact_root),
     )
 
@@ -218,6 +229,7 @@ def run_pipeline(
             "ranked_count": len(ranked),
             "errors": collection.errors,
             "prior_art_exclusions": [item.__dict__ for item in prior_art.excluded],
+            "doi_exclusions": [item.__dict__ for item in doi_results.excluded],
             "query_stats": [stats.__dict__ for stats in collection.stats],
             "citations": {
                 item.candidate.source_id: item.candidate.query_ids for item in ranked

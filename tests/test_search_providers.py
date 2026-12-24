@@ -87,6 +87,34 @@ class SearchProviderTests(unittest.TestCase):
         self.assertIsNone(result.title)
         self.assertEqual(result.identifier, "10.1234/no-title")
 
+    def test_crossref_looks_up_an_exact_doi(self) -> None:
+        doi = "10.1234/example"
+        transport = Mock(
+            return_value=json_bytes(
+                {
+                    "message": {
+                        "DOI": doi,
+                        "title": ["An article"],
+                        "published-online": {"date-parts": [[2023, 5]]},
+                    }
+                }
+            )
+        )
+
+        result = CrossrefProvider(transport).lookup_doi(doi)
+
+        self.assertEqual(result.identifier, doi)
+        self.assertEqual(result.title, "An article")
+        self.assertEqual(result.year, 2023)
+        self.assertTrue(transport.call_args.args[0].endswith("/works/10.1234/example"))
+
+    def test_crossref_exact_lookup_returns_none_for_invented_doi(self) -> None:
+        transport = Mock(side_effect=SearchError("HTTP 404", status_code=404))
+
+        result = CrossrefProvider(transport).lookup_doi("10.9999/inexistant")
+
+        self.assertIsNone(result)
+
     def test_semantic_scholar_sends_optional_api_key(self) -> None:
         transport = Mock(
             return_value=json_bytes(

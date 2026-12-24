@@ -3,6 +3,7 @@ import tempfile
 import threading
 import unittest
 from pathlib import Path
+from unittest.mock import patch
 
 from docx import Document
 from sample_files import pdf_bytes
@@ -285,6 +286,44 @@ class Phase2PipelineTests(unittest.TestCase):
                     audit = json.loads(audit_path.read_text(encoding="utf-8"))
                     self.assertEqual(audit["candidate_count"], 0)
                     self.assertTrue(audit["prior_art_exclusions"])
+
+    def test_pipeline_never_reports_a_doi_not_found_by_crossref(self) -> None:
+        class DoiProvider:
+            name = "fixture"
+
+            def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+                return [
+                    SearchResult(
+                        provider=self.name,
+                        title="Invented paper",
+                        abstract="Not registered.",
+                        authors=(),
+                        year=2024,
+                        identifier="10.9999/inexistant",
+                        url=None,
+                    )
+                ]
+
+        with tempfile.TemporaryDirectory() as directory:
+            root = Path(directory)
+            with patch("src.run.CrossrefProvider") as provider:
+                provider.return_value.lookup_doi.return_value = None
+                output = run_pipeline(
+                    "d1",
+                    providers=[DoiProvider()],
+                    cache_dir=root / "cache",
+                    output_markdown=root / "d1.md",
+                    output_root=root,
+                )
+            markdown = output.read_text(encoding="utf-8")
+
+            audit = json.loads(
+                (root / "reports/generated/d1-audit.json").read_text(encoding="utf-8")
+            )
+
+        self.assertNotIn("Invented paper", markdown)
+        self.assertEqual(audit["candidate_count"], 0)
+        self.assertEqual(audit["doi_exclusions"][0]["status"], "inconnu")
 
 
 if __name__ == "__main__":

@@ -19,7 +19,7 @@ E interface et coordination. Référents à choisir en réunion.
 | US-04 | Vérifier ce que l'outil a compris du projet | Must | D | En cours | 22/12 : extraction du profil depuis Word et PDF (verrous, objectif, date de début, mots-clés), chaque élément avec son passage ; 23/12 : écran du consultant (corriger, valider, rouvrir), analyse lancée à l'envoi |
 | US-05 | Chercher dans des bases scientifiques reconnues | Must | C | En cours | 24/12 : critères et tâches validés par BS ; implémentation sur `search/us-05-bases_BS` |
 | US-06 | Aucune source postérieure au projet | Must | C | En cours | 24/12 : critères et tâches validés par BS ; filtre conservateur en cours sur `search/us-06-prior-art_BS` |
-| US-07 | Aucune référence inexistante | Must | C | Validée | 24/12 : critères et tâches validés par BS |
+| US-07 | Aucune référence inexistante | Must | C | En cours | 24/12 : contrôle Crossref implémenté sur `search/us-07-doi-check_BS` ; 110 tests et Ruff passent ; relecture croisée à faire |
 | US-08 | Voir aussi les brevets antérieurs | Should | C | Validée | 24/12 : critères et tâches validés par BS |
 | US-09 | Élargir la recherche quand elle donne trop peu | Should | C | À faire | |
 | US-10 | Les sources les plus proches du verrou en tête | Must | B | À faire | |
@@ -61,3 +61,4 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 24/12 : US-05 à US-08 : critères et tâches relus et validés par BS avant développement ; branches dédiées suffixées `_BS`, dépendances inter-branches documentées ; identifiants EPO non configurés dans l'environnement.
 - 24/12 : US-05 : adaptateurs OpenAlex, Semantic Scholar, arXiv et HAL ; collecte LangGraph parallèle après validation du profil ; fusion DOI, normalisation `Source`, cache et fixtures publiques; 97 tests et Ruff passent ; Semantic Scholar est limité à HTTP 429 sans clé, relecture croisée à faire.
 - 24/12 : US-06 : filtre d'antériorité partagé, sources postérieures, datées trop grossièrement ou sans date exclues avec motif visible ; tests ciblés, Ruff et vérification du diff passent. La suite complète a 99 tests réussis et un échec préexistant dans `test_crossref_preserves_missing_title_as_missing` (hors US-06) ; relecture croisée à faire.
+- 24/12 : US-07 : lookup DOI exact Crossref, comparaison titre/année, cache positif/négatif et exclusion explicite des DOI inconnus ou incohérents ; endpoint vérifié en ligne avec un DOI public ; le test Crossref préexistant est corrigé ; 110 tests, Ruff et `git diff --check` passent ; relecture croisée à faire.
