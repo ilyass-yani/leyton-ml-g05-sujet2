@@ -73,13 +73,13 @@ class TemplateReportWriter:
             )
         for item in ranked_sources:
             source = item.candidate.source
-            title = source.title or "[titre absent des métadonnées]"
+            title = source.title
             abstract = source.abstract or "[aucun résumé disponible]"
             abstract = _truncate(abstract, 700)
             state_of_art.append(
                 f"- [{item.candidate.source_id}] **{title}** "
-                f"({source.year or 'année inconnue'}; {source.provider}; "
-                f"identifiant : {source.identifier or 'absent'}). "
+                f"({source.published or 'année inconnue'}; {source.provider}; "
+                f"identifiant : {source.doi or item.candidate.provider_identifier or source.patent_number or 'absent'}). "
                 f"Résumé fourni par la base : {abstract} "
                 "Candidat bibliographique à vérifier; sa pertinence n'est pas "
                 "établie par le seul classement BM25."
@@ -158,9 +158,9 @@ def _bibliography(ranked_sources: Sequence[RankedCandidate]) -> str:
     for item in ranked_sources:
         source = item.candidate.source
         authors = ", ".join(source.authors) if source.authors else "auteurs absents"
-        title = source.title or "titre absent"
-        year = str(source.year) if source.year else "année inconnue"
-        link = source.url or source.identifier or "identifiant/URL absent"
+        title = source.title
+        year = source.published or "année inconnue"
+        link = source.url or source.doi or source.patent_number or item.candidate.provider_identifier or "identifiant/URL absent"
         entries.append(
             f"[{item.candidate.source_id}] {authors} ({year}). {title}. "
             f"{source.provider}. {link}"

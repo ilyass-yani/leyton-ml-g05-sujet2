@@ -3,7 +3,7 @@ import tempfile
 import unittest
 from datetime import date, timedelta
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
 from fastapi.testclient import TestClient
 from sample_files import docx_bytes, pdf_bytes
@@ -11,6 +11,8 @@ from sample_files import docx_bytes, pdf_bytes
 from src import graph
 from src.app import dossiers
 from src.app.main import app
+from src.search.collection import CollectionResult
+from src.search.providers import SearchError, SearchResult
 
 LOCK = "Le bruit masque le signal utile."
 PDF = pdf_bytes(
@@ -36,8 +38,14 @@ class ConsultantTest(unittest.TestCase):
         self.previous_root = app.state.dossiers_root
         app.state.dossiers_root = self.root
         self.client = TestClient(app)
+        self.search_patcher = patch(
+            "src.graph.collect_candidates",
+            return_value=CollectionResult([], [], [], []),
+        )
+        self.search_patcher.start()
 
     def tearDown(self) -> None:
+        self.search_patcher.stop()
         app.state.dossiers_root = self.previous_root
         self.tmp.cleanup()
 
@@ -139,6 +147,161 @@ class ConsultantTest(unittest.TestCase):
         profile, validated = self.review(dossier_id)
         self.assertTrue(validated)
         self.assertEqual(profile.objective.text, "Objectif corrigé.")
+
+    def test_profile_validation_runs_parallel_search_and_persists_sources(self) -> None:
+        class Provider:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+                if self.name == "hal":
+                    raise SearchError("HTTP 503")
+                return [
+                    SearchResult(
+                        provider=self.name,
+                        title="Publication fictive commune",
+                        abstract="Résumé d'exemple.",
+                        authors=("A. Exemple",),
+                        year=2024,
+                        identifier="10.1234/example",
+                        url="https://doi.org/10.1234/example",
+                    )
+                ]
+
+        self.search_patcher.stop()
+        providers = [Provider(name) for name in ("openalex", "semantic_scholar", "arxiv", "hal")]
+        crossref = Mock()
+        crossref.lookup_doi.return_value = SearchResult(
+            provider="crossref",
+            title="Publication fictive commune",
+            abstract=None,
+            authors=(),
+            year=2024,
+            identifier="10.1234/example",
+            url="https://doi.org/10.1234/example",
+        )
+        with (
+            patch("src.graph._research_providers", return_value=providers),
+            patch("src.graph.CrossrefProvider", return_value=crossref),
+        ):
+            dossier_id = self.send()
+            self.validate(dossier_id)
+
+        database = dossiers.database_path(self.root)
+        search = graph.read_search_results(database, dossier_id)
+        self.assertTrue(search.complete)
+        self.assertEqual(len(search.sources), 1)
+        self.assertEqual(search.sources[0].doi, "10.1234/example")
+        self.assertTrue(any(": hal: HTTP 503" in error for error in search.errors))
+        profile, validated = graph.read_profile(database, dossier_id)
+        self.assertTrue(validated)
+        self.assertEqual(profile.dossier_id, dossier_id)
+        page = self.page(dossier_id)
+        self.assertIn("Publication fictive commune", page)
+        self.assertIn("hal: HTTP 503", page)
+
+    def test_epo_provider_joins_search_fanout_only_when_configured(self) -> None:
+        with patch("src.graph.EpoOpsProvider") as provider:
+            provider.return_value.name = "epo_ops"
+            provider.return_value.configured = False
+            without_credentials = graph._research_providers()
+            provider.return_value.configured = True
+            with_credentials = graph._research_providers()
+
+        self.assertNotIn("epo_ops", [item.name for item in without_credentials])
+        self.assertIn("epo_ops", [item.name for item in with_credentials])
+
+    def test_unknown_doi_is_excluded_and_explained_to_consultant(self) -> None:
+        class Provider:
+            name = "openalex"
+
+            def search(self, _query: str, _limit: int = 10) -> list[SearchResult]:
+                return [
+                    SearchResult(
+                        provider=self.name,
+                        title="Référence inventée",
+                        abstract="Résumé.",
+                        authors=(),
+                        year=2024,
+                        identifier="10.9999/inexistant",
+                        url=None,
+                    )
+                ]
+
+        self.search_patcher.stop()
+        crossref = Mock()
+        crossref.lookup_doi.return_value = None
+        with (
+            patch("src.graph._research_providers", return_value=[Provider()]),
+            patch("src.graph.CrossrefProvider", return_value=crossref),
+        ):
+            dossier_id = self.send()
+            self.validate(dossier_id)
+
+        search = graph.read_search_results(dossiers.database_path(self.root), dossier_id)
+        self.assertEqual(search.sources, [])
+        self.assertTrue(any("absent du registre Crossref" in item for item in search.warnings))
+        self.assertIn("absent du registre Crossref", self.page(dossier_id))
+
+    def test_patent_result_shows_number_abstract_and_espacenet_link(self) -> None:
+        class PatentProvider:
+            name = "epo_ops"
+
+            def search(self, _query: str, _limit: int = 10) -> list[SearchResult]:
+                return [
+                    SearchResult(
+                        provider=self.name,
+                        title="Imaging for inspection",
+                        abstract="Résumé du brevet.",
+                        authors=(),
+                        year=2022,
+                        identifier="EP1234567A1",
+                        url="https://worldwide.espacenet.com/patent/search?q=pn%3DEP1234567A1",
+                        published="2022-03-17",
+                    )
+                ]
+
+        self.search_patcher.stop()
+        with patch("src.graph._research_providers", return_value=[PatentProvider()]):
+            dossier_id = self.send()
+            self.validate(dossier_id)
+
+        page = self.page(dossier_id)
+        self.assertIn("EP1234567A1", page)
+        self.assertIn("2022-03-17", page)
+        self.assertIn("Résumé du brevet.", page)
+        self.assertIn("Voir sur Espacenet", page)
+        self.assertIn("worldwide.espacenet.com", page)
+
+    def test_future_search_source_is_excluded_and_explained_to_consultant(self) -> None:
+        class Provider:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            def search(self, _query: str, _limit: int = 10) -> list[SearchResult]:
+                return [
+                    SearchResult(
+                        provider=self.name,
+                        title="Publication future fictive",
+                        abstract="Résumé.",
+                        authors=(),
+                        year=2026,
+                        identifier="10.1234/future",
+                        url=None,
+                    )
+                ]
+
+        self.search_patcher.stop()
+        providers = [Provider(name) for name in ("openalex", "semantic_scholar", "arxiv", "hal")]
+        with patch("src.graph._research_providers", return_value=providers):
+            dossier_id = self.send()
+            self.validate(dossier_id)
+
+        search = graph.read_search_results(dossiers.database_path(self.root), dossier_id)
+        self.assertTrue(search.complete)
+        self.assertEqual(search.sources, [])
+        self.assertTrue(any("publication postérieure" in warning for warning in search.warnings))
+        self.assertIn("publication postérieure", self.page(dossier_id))
 
     def test_reopening_a_profile_not_validated_changes_nothing(self) -> None:
         dossier_id = self.send()

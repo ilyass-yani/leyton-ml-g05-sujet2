@@ -6,7 +6,7 @@
 flowchart LR
     A[Dossier projet fictif] --> B[Ingestion et fiche projet]
     B --> C[Verrou et requêtes]
-    C --> D[OpenAlex / Crossref / Semantic Scholar / arXiv]
+    C --> D[OpenAlex / Semantic Scholar / arXiv / HAL]
     D --> E[Normalisation et dédoublonnage]
     E --> F[Baseline puis re-ranking]
     F --> G[Sources retenues et extraits]
@@ -28,14 +28,14 @@ flowchart LR
 | Vérification | `ReportDraft` + registre de sources/extraits | `CitationAudit { checks: [{passage_id, status, reason}] }` | Cible |
 | Export | `ReportDraft` + `CitationAudit` + métadonnées | Markdown/DOCX + `AuditManifest` | Cible |
 
-`SearchResult` est le modèle commun actuel : `provider`, `title`, `abstract`, `authors`, `year`, `identifier`, `url`. Les champs inconnus restent `null` ou vides; ils ne sont pas inventés.
+Les adaptateurs produisent `SearchResult` avec la date au niveau de précision disponible, puis le collecteur remplit le contrat `Source` d'EN-10. Les champs inconnus restent `None` ou vides; ils ne sont pas inventés.
 
 Le re-ranking intervient **après** la recherche large et le dédoublonnage : il compare des candidats issus des bases au regard du verrou formulé. Il est donc utile pour prioriser les sources à examiner, alors qu'un modèle placé dans l'ingestion ou la rédaction ne mesurerait pas directement cette pertinence. Il reste expérimental : ses scores ne prouvent ni la qualité scientifique ni la validité d'une citation.
 
 1. **Ingestion** : prend un dossier versionné, conserve le chemin de chaque pièce et produit une fiche projet structurée. Les faits extraits doivent pointer vers le document d'origine.
 2. **Génération de requêtes** : part du verrou et de ses termes techniques; les requêtes générées sont inspectables et modifiables.
-3. **Recherche** : un seul point d'entrée choisit le fournisseur primaire puis les replis. Le format commun garde la provenance de chaque résultat.
-4. **Dédoublonnage** : privilégie DOI normalisé puis titre normalisé; la fusion sur le titre doit être signalée et évaluée, jamais présentée comme une identité certaine.
+3. **Recherche** : après validation du profil, un nœud LangGraph par API interroge OpenAlex, Semantic Scholar, arXiv et HAL en parallèle. Les résultats sans antériorité certaine sont écartés avec leur motif. Crossref vérifie les DOI; EPO OPS est activé lorsque ses identifiants sont configurés.
+4. **Dédoublonnage** : privilégie le DOI normalisé; un titre normalisé ne rapproche une notice sans DOI qu'à titre d'heuristique. Deux DOI distincts ne sont pas fusionnés sur le seul titre.
 5. **Re-ranking** : compare une baseline lexicale (BM25) avec un modèle de re-ranking de paires requête-document.
 6. **Rédaction** : reçoit les faits du dossier et les sources/extraits retenus. Chaque affirmation de l'état de l'art doit garder les identifiants des passages qui la soutiennent.
 7. **Vérification** : contrôle identifiants/URLs et correspondance citation-extrait; une référence introuvable ou une affirmation non soutenue est signalée, jamais remplacée par une référence inventée.
@@ -58,4 +58,4 @@ Le re-ranking intervient **après** la recherche large et le dédoublonnage : il
 
 ## Interfaces déjà présentes
 
-L'interface unifiée, les adaptateurs, le cache disque, les reprises/replis et leurs tests hors ligne sont dans `src/search/` et `tests/`. Ils ne constituent pas encore le pipeline de rédaction, le re-ranking entraîné, ni le vérificateur de citations.
+Les adaptateurs, le cache, la collecte LangGraph, les Sources normalisées, le filtre d'antériorité et la vérification Crossref sont dans `src/search/` et `src/graph.py`. Les DOI inconnus ou incohérents ne sont pas transmis aux étapes de rapport. EPO OPS exige des identifiants privés et reste à valider en ligne.

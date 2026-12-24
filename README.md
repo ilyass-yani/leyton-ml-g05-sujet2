@@ -8,12 +8,12 @@ Prototype étudiant pour préparer, à partir de dossiers fictifs, un brouillon 
 
 - [x] Note de cadrage, glossaire, architecture de bout en bout et fonctionnement d'équipe proposés.
 - [x] Trois dossiers fictifs de développement, chacun avec quatre documents (D1 en Word et PDF, D2 et D3 en Markdown/TXT).
-- [x] Adaptateurs de recherche OpenAlex, Crossref, Semantic Scholar et arXiv; format commun, cache, retries, repli et dédoublonnage.
+- [x] Adaptateurs de recherche OpenAlex, Semantic Scholar, arXiv et HAL; Crossref pour vérifier les DOI; formats normalisés et cache.
 - [x] Comparatif documentaire initial des bases et tests hors ligne.
 - [ ] Inscription du groupe au Google Sheet, invitation de l'encadrant et répartition réelle des rôles.
 - [ ] Relecture collective et validation métier des dossiers.
 - [ ] Le dossier `holdout` a déjà été ouvert pour sa rédaction : il ne constitue pas un jeu scellé.
-- [ ] Confirmer depuis le réseau de l'équipe l'accès Crossref, Semantic Scholar et arXiv (voir `docs/sources.md`).
+- [ ] Confirmer depuis le réseau de l'équipe l'accès Semantic Scholar avec une clé configurée (voir `docs/sources.md`).
 
 ## Phase 2 — Pipeline simple de bout en bout
 
@@ -41,6 +41,8 @@ Application web (FastAPI + Jinja2 + HTMX), à ouvrir sur http://127.0.0.1:8000 :
 .venv\Scripts\python -m uvicorn src.app.main:app --reload
 ```
 
+Quand le consultant valide un profil complet, l'application lance la recherche multi-bases et affiche les notices et les erreurs éventuelles. Les filtres d'antériorité et les contrôles DOI indiquent aussi les sources écartées. EPO OPS ajoute les brevets lorsque les variables `EPO_OPS_KEY` et `EPO_OPS_SECRET` sont configurées.
+
 Recherche seule :
 
 ```powershell
@@ -55,7 +57,7 @@ Le CLI accepte `d1`, `d2` ou `d3`. Il recherche des sources en ligne et produit 
 - `data/candidates/<dossier>.jsonl`
 - `reports/generated/<dossier>.md`, `.docx` et `-audit.json`
 
-Ces sorties et le cache sont exclus de Git. Les APIs publiques peuvent être indisponibles ou limiter les requêtes; les erreurs restent visibles dans les journaux. Pour choisir une autre source primaire, modifier `--provider`; les autres fournisseurs servent de repli.
+Ces sorties et le cache sont exclus de Git. Les APIs publiques peuvent être indisponibles ou limiter les requêtes; les erreurs restent visibles dans les journaux. Par défaut, les quatre bases de recherche sont interrogées en parallèle; `--provider` change l'ordre dans lequel les métadonnées de doublons sont fusionnées.
 
 Options principales :
 
@@ -64,7 +66,7 @@ Options principales :
 .venv\Scripts\python -m src.run --dossier d3 --no-cache
 ```
 
-Le client utilise les APIs publiques sans clé par défaut lorsque le fournisseur le permet. `OPENALEX_API_KEY` et `SEMANTIC_SCHOLAR_API_KEY` sont facultatives dans l'environnement du processus; voir [.env.example](.env.example). Le fichier `.env` n'est pas chargé automatiquement par Python : exportez les variables dans le terminal ou configurez votre environnement. Ne placez jamais de vraie clé dans `.env.example` ou le dépôt.
+Le client utilise les APIs publiques sans clé lorsque le fournisseur le permet. `OPENALEX_API_KEY`, `SEMANTIC_SCHOLAR_API_KEY` et `CROSSREF_MAILTO` sont facultatives; EPO OPS requiert `EPO_OPS_KEY` et `EPO_OPS_SECRET`. Voir [.env.example](.env.example). Le fichier `.env` n'est pas chargé automatiquement par Python : exportez les variables dans le terminal ou configurez votre environnement. Ne placez jamais de vraie clé dans `.env.example` ou le dépôt.
 
 Les tests utilisent des fournisseurs simulés, sans réseau ni clé. La CI lance `ruff check .` et les tests sous Python 3.11 et 3.14 à chaque PR.
 
@@ -74,7 +76,7 @@ Les tests utilisent des fournisseurs simulés, sans réseau ni clé. La CI lance
 (état des cartes). Plan de travail et backlog : `docs/plan/`.
 
 - `docs/cadrage.md`, `docs/glossaire.md`, `docs/architecture.md`
-- `docs/sources.md`, `docs/choix_techniques.md`, `docs/organisation.md`
+- `docs/sources.md`, `docs/requetes-recherche.md`, `docs/choix_techniques.md`, `docs/organisation.md`
 - `data/dossiers/dev/` : dossiers fictifs de développement
 - `data/dossiers/holdout/` : brouillon déjà consulté, pas un vrai jeu scellé
 - `src/models.py`, `src/schema.sql` : types partagés et tables de la base

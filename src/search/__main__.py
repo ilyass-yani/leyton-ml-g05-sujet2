@@ -10,6 +10,8 @@ from dataclasses import asdict
 from . import (
     ArxivProvider,
     CrossrefProvider,
+    EpoOpsProvider,
+    HalProvider,
     OpenAlexProvider,
     SearchError,
     SemanticScholarProvider,
@@ -22,7 +24,7 @@ def main() -> int:
     parser.add_argument("query", help="terms describing the technical question")
     parser.add_argument(
         "--provider",
-        choices=("all", "openalex", "crossref", "semantic_scholar", "arxiv"),
+        choices=("all", "openalex", "crossref", "semantic_scholar", "arxiv", "hal", "epo_ops"),
         default="all",
         help="preferred provider; other providers are fallbacks (default: all)",
     )
@@ -32,10 +34,16 @@ def main() -> int:
     providers = {
         "openalex": OpenAlexProvider(),
         "crossref": CrossrefProvider(),
+        "epo_ops": EpoOpsProvider(),
         "semantic_scholar": SemanticScholarProvider(),
         "arxiv": ArxivProvider(),
+        "hal": HalProvider(),
     }
-    default_order = tuple(providers.values())
+    default_order = tuple(
+        provider
+        for provider in providers.values()
+        if provider.name != "epo_ops" or provider.configured
+    )
     selected = (
         default_order
         if args.provider == "all"

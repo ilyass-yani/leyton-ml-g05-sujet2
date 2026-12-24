@@ -140,6 +140,7 @@ def _render_profile(
     validated: bool = False,
     errors: list[str] | None = None,
     date_debut: str | None = None,
+    search: graph.SearchReview | None = None,
 ) -> HTMLResponse:
     """Écran du profil ; `date_debut` : la saisie du consultant, réaffichée même si elle est refusée."""
     if date_debut is None:
@@ -151,6 +152,7 @@ def _render_profile(
         "valide": validated,
         "errors": errors,
         "date_debut": date_debut,
+        "search": search,
     }
     return templates.TemplateResponse(request, "profil.html", context, status_code=400 if errors else 200)
 
@@ -168,8 +170,15 @@ def list_sent_dossiers(request: Request) -> HTMLResponse:
 @app.get("/consultant/{dossier_id}", response_class=HTMLResponse)
 def show_profile(request: Request, dossier_id: str) -> HTMLResponse:
     dossier = _sent_dossier_or_404(dossier_id)
-    profile, validated = graph.read_profile(dossiers.database_path(app.state.dossiers_root), dossier_id)
-    return _render_profile(request, dossier, profile, validated)
+    database = dossiers.database_path(app.state.dossiers_root)
+    profile, validated = graph.read_profile(database, dossier_id)
+    return _render_profile(
+        request,
+        dossier,
+        profile,
+        validated,
+        search=graph.read_search_results(database, dossier_id),
+    )
 
 
 @app.post("/consultant/{dossier_id}/analyse")

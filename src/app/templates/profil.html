@@ -107,5 +107,36 @@
     {% if not valide %}<button type="submit">Valider le profil</button>{% endif %}
   </fieldset>
 </form>
+
+{% if search and search.complete %}
+<section aria-labelledby="sources-heading">
+  <h2 id="sources-heading">Résultats de recherche</h2>
+  <p>{{ search.sources | length }} source(s) normalisée(s) trouvée(s).</p>
+  {% if search.errors %}
+  <ul role="alert">
+    {% for error in search.errors %}<li>{{ error }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  {% if search.warnings %}
+  <ul role="status">
+    {% for warning in search.warnings %}<li>{{ warning }}</li>{% endfor %}
+  </ul>
+  {% endif %}
+  <ul>
+    {% for source in search.sources %}
+    <li>
+      {{ source.title }} — {{ source.provider }}
+      {% if source.published %}, {{ source.published }}{% endif %}
+      {% if source.doi %} (DOI : {{ source.doi }}){% endif %}
+      {% if source.patent_number %}
+      <p>Brevet {{ source.patent_number }}.</p>
+      {% if source.abstract %}<p>Résumé : {{ source.abstract }}</p>{% endif %}
+      {% if source.url %}<a href="{{ source.url }}" rel="noopener noreferrer" target="_blank">Voir sur Espacenet</a>{% endif %}
+      {% endif %}
+    </li>
+    {% endfor %}
+  </ul>
+</section>
+{% endif %}
 {% endif %}
 {% endblock %}
