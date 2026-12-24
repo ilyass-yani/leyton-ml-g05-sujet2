@@ -22,6 +22,7 @@ from src.search.providers import (
     SearchProvider,
     SemanticScholarProvider,
 )
+from src.search.prior_art import filter_prior_art
 from src.search.queries import generate_queries
 from src.search.rerank import RankedCandidate, rank_candidates
 
@@ -144,6 +145,14 @@ def run_pipeline(
         cache_dir=cache_path / "search",
         checkpoint_path=artifact_root / "data/private/dossiers/base.sqlite",
     )
+    prior_art = filter_prior_art(
+        [candidate.source for candidate in collection.candidates],
+        profile.date_debut.value if profile.date_debut else None,
+    )
+    eligible_ids = {source.source_id for source in prior_art.eligible}
+    collection.candidates = [
+        candidate for candidate in collection.candidates if candidate.source_id in eligible_ids
+    ]
     candidates_path = artifact_root / "data/candidates" / f"{dossier_id}.jsonl"
     write_candidates_jsonl(collection, candidates_path)
     _log_step(
@@ -153,6 +162,7 @@ def run_pipeline(
         query_stats=[stats.__dict__ for stats in collection.stats],
         unique_candidates=len(collection.candidates),
         errors=collection.errors,
+        prior_art_exclusions=[item.__dict__ for item in prior_art.excluded],
         output=_display_path(candidates_path, artifact_root),
     )
 
@@ -207,6 +217,7 @@ def run_pipeline(
             "candidate_count": len(collection.candidates),
             "ranked_count": len(ranked),
             "errors": collection.errors,
+            "prior_art_exclusions": [item.__dict__ for item in prior_art.excluded],
             "query_stats": [stats.__dict__ for stats in collection.stats],
             "citations": {
                 item.candidate.source_id: item.candidate.query_ids for item in ranked

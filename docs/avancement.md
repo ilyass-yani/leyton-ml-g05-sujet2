@@ -18,7 +18,7 @@ E interface et coordination. Référents à choisir en réunion.
 | US-03 | Suivre l'avancement de son dossier | Should | E | À faire | |
 | US-04 | Vérifier ce que l'outil a compris du projet | Must | D | En cours | 22/12 : extraction du profil depuis Word et PDF (verrous, objectif, date de début, mots-clés), chaque élément avec son passage ; 23/12 : écran du consultant (corriger, valider, rouvrir), analyse lancée à l'envoi |
 | US-05 | Chercher dans des bases scientifiques reconnues | Must | C | En cours | 24/12 : critères et tâches validés par BS ; implémentation sur `search/us-05-bases_BS` |
-| US-06 | Aucune source postérieure au projet | Must | C | Validée | 24/12 : critères et tâches validés par BS |
+| US-06 | Aucune source postérieure au projet | Must | C | En cours | 24/12 : critères et tâches validés par BS ; filtre conservateur en cours sur `search/us-06-prior-art_BS` |
 | US-07 | Aucune référence inexistante | Must | C | Validée | 24/12 : critères et tâches validés par BS |
 | US-08 | Voir aussi les brevets antérieurs | Should | C | Validée | 24/12 : critères et tâches validés par BS |
 | US-09 | Élargir la recherche quand elle donne trop peu | Should | C | À faire | |
@@ -60,3 +60,4 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 23/12 : US-04, seconde partie : « Envoyer mon dossier » lance l'analyse dans un graphe LangGraph (`src/graph.py`), qui attend ensuite le consultant ; vue consultant avec la liste des dossiers envoyés et l'écran du profil (origine de chaque élément, élément vide marqué, correction, validation, réouverture) ; une analyse qui échoue est signalée et peut être relancée ; nouvelles dépendances `langgraph` et `langgraph-checkpoint-sqlite` ; parcours de D1 testé dans Edge ; reste à vérifier les critères devant un autre membre.
 - 24/12 : US-05 à US-08 : critères et tâches relus et validés par BS avant développement ; branches dédiées suffixées `_BS`, dépendances inter-branches documentées ; identifiants EPO non configurés dans l'environnement.
 - 24/12 : US-05 : adaptateurs OpenAlex, Semantic Scholar, arXiv et HAL ; collecte LangGraph parallèle après validation du profil ; fusion DOI, normalisation `Source`, cache et fixtures publiques; 97 tests et Ruff passent ; Semantic Scholar est limité à HTTP 429 sans clé, relecture croisée à faire.
+- 24/12 : US-06 : filtre d'antériorité partagé, sources postérieures, datées trop grossièrement ou sans date exclues avec motif visible ; tests ciblés, Ruff et vérification du diff passent. La suite complète a 99 tests réussis et un échec préexistant dans `test_crossref_preserves_missing_title_as_missing` (hors US-06) ; relecture croisée à faire.

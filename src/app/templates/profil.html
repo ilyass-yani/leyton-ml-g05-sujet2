@@ -117,6 +117,11 @@
     {% for error in search.errors %}<li>{{ error }}</li>{% endfor %}
   </ul>
   {% endif %}
+  {% if search.warnings %}
+  <ul role="status">
+    {% for warning in search.warnings %}<li>{{ warning }}</li>{% endfor %}
+  </ul>
+  {% endif %}
   <ul>
     {% for source in search.sources %}
     <li>

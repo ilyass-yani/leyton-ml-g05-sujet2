@@ -25,6 +25,10 @@ Chaque adaptateur convertit les métadonnées disponibles en `SearchResult`; le 
 
 Les sources sont conservées dans l'état LangGraph du dossier, après validation du profil. Le collecteur utilise un `thread_id` séparé du graphe de profil afin de ne pas écraser l'état de validation.
 
+## Antériorité (US-06)
+
+Chaque date de publication est traitée comme un intervalle : une année ou un mois ne devient pas artificiellement une date précise. Une notice n'est gardée que si sa date la plus tardive possible est au plus égale au début du projet. Les publications certainement postérieures, les dates absentes/invalides et les dates partielles qui chevauchent le début sont écartées avec un motif affiché au consultant. Si la date de début manque, aucune source n'est retenue.
+
 ## Fixtures hors ligne
 
 `tests/fixtures/search/` contient des réponses publiques capturées le 24/12/2026 pour OpenAlex, arXiv et HAL; elles sont rejouées au travers d'un transport `unittest.mock.Mock`. Semantic Scholar a renvoyé HTTP 429 sans clé sur cet environnement : le corps de cette erreur est enregistré, et le parseur de réponse réussie est couvert par un mock de la forme JSON documentée. Une fixture de réponse Semantic Scholar réussie reste à capturer avec une clé de test. Aucune donnée de dossier client ni aucun secret ne figure dans les requêtes ou fixtures.

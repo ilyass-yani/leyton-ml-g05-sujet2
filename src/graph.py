@@ -22,6 +22,7 @@ from src.ingestion import RuleBasedProfileExtractor, ingest_file
 from src.models import DateClaim, DossierState, EvidenceClaim, PassageRef, ProjectProfile, Source
 from src.search.collection import collect_candidates
 from src.search.providers import ArxivProvider, HalProvider, OpenAlexProvider, SearchError, SearchProvider, SemanticScholarProvider
+from src.search.prior_art import filter_prior_art
 
 # Seuls types de src/models.py que LangGraph a le droit de relire : à compléter quand l'état en contient d'autres.
 _SERDE = JsonPlusSerializer(
@@ -45,6 +46,7 @@ class SearchReview(NamedTuple):
     complete: bool
     sources: list[Source]
     errors: list[str]
+    warnings: list[str]
 
 
 def _research_providers() -> list[SearchProvider]:
@@ -78,11 +80,19 @@ def _search_sources(state: DossierState, runtime: Runtime[Context]) -> DossierSt
             "step": "sources_trouvees",
             "sources": [],
             "search_errors": [str(error)],
+            "source_warnings": [],
         }
+    prior_art = filter_prior_art(
+        [candidate.source for candidate in collection.candidates],
+        profile.date_debut.value if profile.date_debut else None,
+    )
     return {
         "step": "sources_trouvees",
-        "sources": [candidate.source for candidate in collection.candidates],
+        "sources": prior_art.eligible,
         "search_errors": collection.errors,
+        "source_warnings": [
+            f"{item.source_id}: {item.reason}" for item in prior_art.excluded
+        ],
     }
 
 
@@ -124,6 +134,7 @@ def read_search_results(database: Path, dossier_id: str) -> SearchReview:
         state.values.get("step") == "sources_trouvees",
         state.values.get("sources", []),
         state.values.get("search_errors", []),
+        state.values.get("source_warnings", []),
     )
 
 
@@ -153,7 +164,12 @@ def reopen_profile(database: Path, dossier_id: str) -> None:
     with _open(database) as graph:
         config = graph.update_state(
             _config(dossier_id),
-            {"step": "analyse", "sources": [], "search_errors": []},
+            {
+                "step": "analyse",
+                "sources": [],
+                "search_errors": [],
+                "source_warnings": [],
+            },
             as_node="analyser",
         )
         graph.invoke(None, config, context={"documents": [], "database": database})

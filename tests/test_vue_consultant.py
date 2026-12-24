@@ -187,6 +187,36 @@ class ConsultantTest(unittest.TestCase):
         self.assertIn("Publication fictive commune", page)
         self.assertIn("hal: HTTP 503", page)
 
+    def test_future_search_source_is_excluded_and_explained_to_consultant(self) -> None:
+        class Provider:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+                return [
+                    SearchResult(
+                        provider=self.name,
+                        title="Publication future fictive",
+                        abstract="Résumé.",
+                        authors=(),
+                        year=2026,
+                        identifier="10.1234/future",
+                        url=None,
+                    )
+                ]
+
+        self.search_patcher.stop()
+        providers = [Provider(name) for name in ("openalex", "semantic_scholar", "arxiv", "hal")]
+        with patch("src.graph._research_providers", return_value=providers):
+            dossier_id = self.send()
+            self.validate(dossier_id)
+
+        search = graph.read_search_results(dossiers.database_path(self.root), dossier_id)
+        self.assertTrue(search.complete)
+        self.assertEqual(search.sources, [])
+        self.assertTrue(any("publication postérieure" in warning for warning in search.warnings))
+        self.assertIn("publication postérieure", self.page(dossier_id))
+
     def test_reopening_a_profile_not_validated_changes_nothing(self) -> None:
         dossier_id = self.send()
         before = self.review(dossier_id)

@@ -1,3 +1,4 @@
+import json
 import tempfile
 import threading
 import unittest
@@ -278,7 +279,12 @@ class Phase2PipelineTests(unittest.TestCase):
                     (root / "data/processed" / f"{dossier_id}-profile.json").exists()
                 )
                 self.assertTrue((root / "data/candidates" / f"{dossier_id}.jsonl").exists())
-                self.assertTrue((root / "reports/generated" / f"{dossier_id}-audit.json").exists())
+                audit_path = root / "reports/generated" / f"{dossier_id}-audit.json"
+                self.assertTrue(audit_path.exists())
+                if dossier_id == "d2":
+                    audit = json.loads(audit_path.read_text(encoding="utf-8"))
+                    self.assertEqual(audit["candidate_count"], 0)
+                    self.assertTrue(audit["prior_art_exclusions"])
 
 
 if __name__ == "__main__":

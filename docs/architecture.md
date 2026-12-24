@@ -34,7 +34,7 @@ Le re-ranking intervient **après** la recherche large et le dédoublonnage : il
 
 1. **Ingestion** : prend un dossier versionné, conserve le chemin de chaque pièce et produit une fiche projet structurée. Les faits extraits doivent pointer vers le document d'origine.
 2. **Génération de requêtes** : part du verrou et de ses termes techniques; les requêtes générées sont inspectables et modifiables.
-3. **Recherche** : après validation du profil, un nœud LangGraph par API interroge OpenAlex, Semantic Scholar, arXiv et HAL en parallèle. Crossref vérifie les DOI; EPO OPS est activé lorsque ses identifiants sont configurés.
+3. **Recherche** : après validation du profil, un nœud LangGraph par API interroge OpenAlex, Semantic Scholar, arXiv et HAL en parallèle. Les résultats sans antériorité certaine sont écartés avec leur motif. Crossref vérifie les DOI; EPO OPS est activé lorsque ses identifiants sont configurés.
 4. **Dédoublonnage** : privilégie le DOI normalisé; un titre normalisé ne rapproche une notice sans DOI qu'à titre d'heuristique. Deux DOI distincts ne sont pas fusionnés sur le seul titre.
 5. **Re-ranking** : compare une baseline lexicale (BM25) avec un modèle de re-ranking de paires requête-document.
 6. **Rédaction** : reçoit les faits du dossier et les sources/extraits retenus. Chaque affirmation de l'état de l'art doit garder les identifiants des passages qui la soutiennent.
