@@ -19,21 +19,36 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
 from src.ingestion import RuleBasedProfileExtractor, ingest_file
-from src.models import DateClaim, DossierState, EvidenceClaim, PassageRef, ProjectProfile
+from src.models import DateClaim, DossierState, EvidenceClaim, PassageRef, ProjectProfile, Source
+from src.search.collection import collect_candidates
+from src.search.providers import ArxivProvider, HalProvider, OpenAlexProvider, SearchError, SearchProvider, SemanticScholarProvider
 
 # Seuls types de src/models.py que LangGraph a le droit de relire : à compléter quand l'état en contient d'autres.
-_SERDE = JsonPlusSerializer(allowed_msgpack_modules=[ProjectProfile, EvidenceClaim, DateClaim, PassageRef])
+_SERDE = JsonPlusSerializer(
+    allowed_msgpack_modules=[ProjectProfile, EvidenceClaim, DateClaim, PassageRef, Source]
+)
 
 
 class Context(TypedDict):
     """Donné à chaque lancement, jamais sauvegardé."""
 
     documents: list[Path]
+    database: Path
 
 
 class ProfileReview(NamedTuple):
     profile: ProjectProfile | None  # None : analyse pas faite, ou échouée
     validated: bool
+
+
+class SearchReview(NamedTuple):
+    complete: bool
+    sources: list[Source]
+    errors: list[str]
+
+
+def _research_providers() -> list[SearchProvider]:
+    return [OpenAlexProvider(), SemanticScholarProvider(), ArxivProvider(), HalProvider()]
 
 
 def _analyze(state: DossierState, runtime: Runtime[Context]) -> DossierState:
@@ -46,12 +61,39 @@ def _wait_for_consultant(state: DossierState) -> DossierState:
     return {"profile": interrupt("profil à valider")}
 
 
+def _search_sources(state: DossierState, runtime: Runtime[Context]) -> DossierState:
+    profile = state.get("profile")
+    if profile is None:
+        raise ValueError("the profile must be validated before searching")
+    database = runtime.context["database"]
+    try:
+        collection = collect_candidates(
+            profile,
+            providers=_research_providers(),
+            cache_dir=database.parent / "search-cache",
+            checkpoint_path=database,
+        )
+    except SearchError as error:
+        return {
+            "step": "sources_trouvees",
+            "sources": [],
+            "search_errors": [str(error)],
+        }
+    return {
+        "step": "sources_trouvees",
+        "sources": [candidate.source for candidate in collection.candidates],
+        "search_errors": collection.errors,
+    }
+
+
 _BUILDER = StateGraph(DossierState, context_schema=Context)
 _BUILDER.add_node("analyser", _analyze)
 _BUILDER.add_node("valider_profil", _wait_for_consultant)
+_BUILDER.add_node("chercher_sources", _search_sources)
 _BUILDER.add_edge(START, "analyser")
 _BUILDER.add_edge("analyser", "valider_profil")
-_BUILDER.add_edge("valider_profil", END)
+_BUILDER.add_edge("valider_profil", "chercher_sources")
+_BUILDER.add_edge("chercher_sources", END)
 
 
 @contextmanager
@@ -75,21 +117,43 @@ def read_profile(database: Path, dossier_id: str) -> ProfileReview:
     return ProfileReview(profile, profile is not None and "valider_profil" not in state.next)
 
 
+def read_search_results(database: Path, dossier_id: str) -> SearchReview:
+    with _open(database) as graph:
+        state = graph.get_state(_config(dossier_id))
+    return SearchReview(
+        state.values.get("step") == "sources_trouvees",
+        state.values.get("sources", []),
+        state.values.get("search_errors", []),
+    )
+
+
 def analyze(database: Path, dossier_id: str, documents: list[Path]) -> None:
     """Extrait le profil puis attend le consultant. Sans effet si le profil existe déjà."""
     if read_profile(database, dossier_id).profile is None:
         with _open(database) as graph:
-            graph.invoke({"dossier_id": dossier_id}, _config(dossier_id), context={"documents": documents})
+            graph.invoke(
+                {"dossier_id": dossier_id},
+                _config(dossier_id),
+                context={"documents": documents, "database": database},
+            )
 
 
 def validate_profile(database: Path, dossier_id: str, profile: ProjectProfile) -> None:
     """Reprend le graphe avec le profil du consultant ; le profil doit être en attente de validation."""
     with _open(database) as graph:
-        graph.invoke(Command(resume=profile), _config(dossier_id))
+        graph.invoke(
+            Command(resume=profile),
+            _config(dossier_id),
+            context={"documents": [], "database": database},
+        )
 
 
 def reopen_profile(database: Path, dossier_id: str) -> None:
     """Remet un profil validé en attente : le graphe repart juste après l'analyse, sans la refaire."""
     with _open(database) as graph:
-        config = graph.update_state(_config(dossier_id), {"step": "analyse"}, as_node="analyser")
-        graph.invoke(None, config)
+        config = graph.update_state(
+            _config(dossier_id),
+            {"step": "analyse", "sources": [], "search_errors": []},
+            as_node="analyser",
+        )
+        graph.invoke(None, config, context={"documents": [], "database": database})

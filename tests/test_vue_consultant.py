@@ -11,6 +11,8 @@ from sample_files import docx_bytes, pdf_bytes
 from src import graph
 from src.app import dossiers
 from src.app.main import app
+from src.search.collection import CollectionResult
+from src.search.providers import SearchError, SearchResult
 
 LOCK = "Le bruit masque le signal utile."
 PDF = pdf_bytes(
@@ -36,8 +38,14 @@ class ConsultantTest(unittest.TestCase):
         self.previous_root = app.state.dossiers_root
         app.state.dossiers_root = self.root
         self.client = TestClient(app)
+        self.search_patcher = patch(
+            "src.graph.collect_candidates",
+            return_value=CollectionResult([], [], [], []),
+        )
+        self.search_patcher.start()
 
     def tearDown(self) -> None:
+        self.search_patcher.stop()
         app.state.dossiers_root = self.previous_root
         self.tmp.cleanup()
 
@@ -139,6 +147,45 @@ class ConsultantTest(unittest.TestCase):
         profile, validated = self.review(dossier_id)
         self.assertTrue(validated)
         self.assertEqual(profile.objective.text, "Objectif corrigé.")
+
+    def test_profile_validation_runs_parallel_search_and_persists_sources(self) -> None:
+        class Provider:
+            def __init__(self, name: str) -> None:
+                self.name = name
+
+            def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+                if self.name == "hal":
+                    raise SearchError("HTTP 503")
+                return [
+                    SearchResult(
+                        provider=self.name,
+                        title="Publication fictive commune",
+                        abstract="Résumé d'exemple.",
+                        authors=("A. Exemple",),
+                        year=2024,
+                        identifier="10.1234/example",
+                        url="https://doi.org/10.1234/example",
+                    )
+                ]
+
+        self.search_patcher.stop()
+        providers = [Provider(name) for name in ("openalex", "semantic_scholar", "arxiv", "hal")]
+        with patch("src.graph._research_providers", return_value=providers):
+            dossier_id = self.send()
+            self.validate(dossier_id)
+
+        database = dossiers.database_path(self.root)
+        search = graph.read_search_results(database, dossier_id)
+        self.assertTrue(search.complete)
+        self.assertEqual(len(search.sources), 1)
+        self.assertEqual(search.sources[0].doi, "10.1234/example")
+        self.assertTrue(any(": hal: HTTP 503" in error for error in search.errors))
+        profile, validated = graph.read_profile(database, dossier_id)
+        self.assertTrue(validated)
+        self.assertEqual(profile.dossier_id, dossier_id)
+        page = self.page(dossier_id)
+        self.assertIn("Publication fictive commune", page)
+        self.assertIn("hal: HTTP 503", page)
 
     def test_reopening_a_profile_not_validated_changes_nothing(self) -> None:
         dossier_id = self.send()

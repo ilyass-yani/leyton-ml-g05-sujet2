@@ -135,5 +135,6 @@ class DossierState(TypedDict, total=False):
     profile: ProjectProfile
     passages: list[Passage]
     sources: list[Source]
+    search_errors: list[str]
     # Rubrique de la trame -> phrases ; liste vide = « à compléter par le consultant ».
     report: dict[str, list[ReportSentence]]

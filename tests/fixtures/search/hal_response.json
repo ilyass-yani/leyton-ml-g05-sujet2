@@ -1,0 +1,16 @@
+{
+  "response":{
+    "numFound":8027,
+    "start":0,
+    "maxScore":8.67551,
+    "numFoundExact":true,
+    "docs":[{
+      "docid":"1296383",
+      "title_s":["Machine Learning"],
+      "abstract_s":["no abstract"],
+      "authFullName_s":["L. Leyrit","T. Chateau","J.T. Lapresté"],
+      "uri_s":"https://hal.science/hal-01296383v1",
+      "producedDateY_i":2010
+    }]
+  }
+}

@@ -15,6 +15,7 @@ from typing import Callable, Sequence
 from .providers import (
     ArxivProvider,
     CrossrefProvider,
+    HalProvider,
     OpenAlexProvider,
     SearchError,
     SearchProvider,
@@ -29,6 +30,7 @@ def _default_providers() -> tuple[SearchProvider, ...]:
         CrossrefProvider(),
         SemanticScholarProvider(),
         ArxivProvider(),
+        HalProvider(),
     )
 
 
@@ -85,7 +87,7 @@ def _write_cache(path: Path, results: list[SearchResult]) -> None:
 
 def _deduplicate(results: Sequence[SearchResult]) -> list[SearchResult]:
     deduplicated: list[SearchResult] = []
-    seen: set[str] = set()
+    indexes: dict[str, int] = {}
     for result in results:
         identifier = result.identifier or ""
         doi_match = re.search(r"(10\.\d{4,9}/\S+)", identifier, re.IGNORECASE)
@@ -100,10 +102,22 @@ def _deduplicate(results: Sequence[SearchResult]) -> list[SearchResult]:
             key = f"id:{identifier.casefold()}"
         else:
             key = ""
-        if key and key in seen:
-            continue
         if key:
-            seen.add(key)
+            existing_index = indexes.get(key)
+            if existing_index is not None:
+                first = deduplicated[existing_index]
+                deduplicated[existing_index] = SearchResult(
+                    provider=first.provider,
+                    title=first.title or result.title,
+                    abstract=first.abstract or result.abstract,
+                    authors=tuple(dict.fromkeys((*first.authors, *result.authors))),
+                    year=first.year or result.year,
+                    identifier=first.identifier or result.identifier,
+                    url=first.url or result.url,
+                    published=first.published or result.published,
+                )
+                continue
+            indexes[key] = len(deduplicated)
         deduplicated.append(result)
     return deduplicated
 

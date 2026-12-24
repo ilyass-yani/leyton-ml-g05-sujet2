@@ -16,6 +16,7 @@ from src.search.collection import collect_candidates, write_candidates_jsonl
 from src.search.providers import (
     ArxivProvider,
     CrossrefProvider,
+    HalProvider,
     OpenAlexProvider,
     SearchError,
     SearchProvider,
@@ -36,7 +37,9 @@ PROVIDERS = {
     "crossref": CrossrefProvider,
     "semantic_scholar": SemanticScholarProvider,
     "arxiv": ArxivProvider,
+    "hal": HalProvider,
 }
+RESEARCH_PROVIDERS = ("openalex", "semantic_scholar", "arxiv", "hal")
 LOGGER = logging.getLogger("src.run")
 
 
@@ -67,7 +70,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
         "--provider",
         choices=tuple(PROVIDERS),
         default="openalex",
-        help="preferred bibliographic provider; remaining providers are fallbacks",
+        help="provider listed first; all research providers are queried",
     )
     parser.add_argument("--limit", type=int, default=25, help="maximum results per query (1-100)")
     parser.add_argument("--seed", type=int, default=42)
@@ -76,7 +79,7 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def _provider_chain(primary: str) -> list[SearchProvider]:
-    names = [primary] + [name for name in PROVIDERS if name != primary]
+    names = [primary] + [name for name in RESEARCH_PROVIDERS if name != primary]
     return [PROVIDERS[name]() for name in names]
 
 
@@ -139,6 +142,7 @@ def run_pipeline(
         providers=providers,
         limit_per_query=limit_per_query,
         cache_dir=cache_path / "search",
+        checkpoint_path=artifact_root / "data/private/dossiers/base.sqlite",
     )
     candidates_path = artifact_root / "data/candidates" / f"{dossier_id}.jsonl"
     write_candidates_jsonl(collection, candidates_path)

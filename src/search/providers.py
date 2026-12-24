@@ -12,6 +12,7 @@ import urllib.parse
 import urllib.request
 import xml.etree.ElementTree as ET
 from dataclasses import dataclass
+from datetime import date
 from typing import Callable, Mapping, Protocol
 
 
@@ -20,6 +21,10 @@ USER_AGENT = "leyton-ml-g05-sujet2/0.1 (student research prototype)"
 Transport = Callable[[str, Mapping[str, str], float], bytes]
 _ARXIV_REQUEST_LOCK = threading.Lock()
 _ARXIV_LAST_REQUEST = 0.0
+_OPENALEX_REQUEST_LOCK = threading.Lock()
+_OPENALEX_LAST_REQUEST = 0.0
+_SEMANTIC_SCHOLAR_REQUEST_LOCK = threading.Lock()
+_SEMANTIC_SCHOLAR_LAST_REQUEST = 0.0
 
 
 class SearchError(RuntimeError):
@@ -47,6 +52,7 @@ class SearchResult:
     year: int | None
     identifier: str | None
     url: str | None
+    published: str | None = None
 
     def __post_init__(self) -> None:
         if not isinstance(self.provider, str) or not self.provider.strip():
@@ -67,6 +73,8 @@ class SearchResult:
             raise TypeError("identifier must be a string or None")
         if self.url is not None and not isinstance(self.url, str):
             raise TypeError("url must be a string or None")
+        if self.published is not None and not isinstance(self.published, str):
+            raise TypeError("published must be a string or None")
 
 
 class SearchProvider(Protocol):
@@ -117,11 +125,44 @@ def _year(value: object) -> int | None:
     return None
 
 
+def _publication_date(value: object) -> str | None:
+    if isinstance(value, int) and not isinstance(value, bool):
+        value = str(value)
+    if not isinstance(value, str):
+        return None
+    normalized = value.strip()
+    if len(normalized) > 10 and normalized[10:11] in {"T", " "}:
+        normalized = normalized[:10]
+    match = re.fullmatch(r"(\d{4})(?:-(\d{2})(?:-(\d{2}))?)?", normalized)
+    if not match:
+        return None
+    year, month, day = match.groups()
+    try:
+        if month and day:
+            date(int(year), int(month), int(day))
+        elif month and not 1 <= int(month) <= 12:
+            return None
+    except ValueError:
+        return None
+    return "-".join(part for part in (year, month, day) if part)
+
+
 def _text(value: object) -> str | None:
     if not isinstance(value, str):
         return None
     value = " ".join(value.split())
     return value or None
+
+
+def _first_text(value: object) -> str | None:
+    if isinstance(value, list):
+        return next((text for item in value if (text := _text(item))), None)
+    return _text(value)
+
+
+def _string_values(value: object) -> tuple[str, ...]:
+    values = value if isinstance(value, list) else [value]
+    return tuple(text for item in values if (text := _text(item)))
 
 
 class _Provider:
@@ -152,9 +193,23 @@ class OpenAlexProvider(_Provider):
         transport: Transport | None = None,
         timeout: float = DEFAULT_TIMEOUT,
         api_key: str | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         super().__init__(transport, timeout)
         self._api_key = api_key if api_key is not None else os.getenv("OPENALEX_API_KEY")
+        self._sleep = sleep
+
+    def _get(self, url: str, headers: Mapping[str, str] | None = None) -> bytes:
+        global _OPENALEX_LAST_REQUEST
+        interval = 0.1 if not self._api_key else 1 / 30
+        with _OPENALEX_REQUEST_LOCK:
+            wait = interval - (time.monotonic() - _OPENALEX_LAST_REQUEST)
+            if wait > 0:
+                self._sleep(wait)
+            try:
+                return super()._get(url, headers)
+            finally:
+                _OPENALEX_LAST_REQUEST = time.monotonic()
 
     def search(self, query: str, limit: int = 10) -> list[SearchResult]:
         query = _validate_search(query, limit)
@@ -187,6 +242,7 @@ class OpenAlexProvider(_Provider):
                     year=_year(item.get("publication_year")),
                     identifier=doi or _text(item.get("id")),
                     url=doi or _text(item.get("id")),
+                    published=_publication_date(item.get("publication_date")),
                 )
             )
         return records
@@ -234,7 +290,6 @@ class CrossrefProvider(_Provider):
             )
         return records
 
-
 class SemanticScholarProvider(_Provider):
     name = "semantic_scholar"
     endpoint = "https://api.semanticscholar.org/graph/v1/paper/search"
@@ -244,6 +299,7 @@ class SemanticScholarProvider(_Provider):
         transport: Transport | None = None,
         timeout: float = DEFAULT_TIMEOUT,
         api_key: str | None = None,
+        sleep: Callable[[float], None] = time.sleep,
     ) -> None:
         super().__init__(transport, timeout)
         self._api_key = (
@@ -251,13 +307,25 @@ class SemanticScholarProvider(_Provider):
             if api_key is not None
             else os.getenv("SEMANTIC_SCHOLAR_API_KEY")
         )
+        self._sleep = sleep
+
+    def _get(self, url: str, headers: Mapping[str, str] | None = None) -> bytes:
+        global _SEMANTIC_SCHOLAR_LAST_REQUEST
+        with _SEMANTIC_SCHOLAR_REQUEST_LOCK:
+            wait = 1.0 - (time.monotonic() - _SEMANTIC_SCHOLAR_LAST_REQUEST)
+            if wait > 0:
+                self._sleep(wait)
+            try:
+                return super()._get(url, headers)
+            finally:
+                _SEMANTIC_SCHOLAR_LAST_REQUEST = time.monotonic()
 
     def search(self, query: str, limit: int = 10) -> list[SearchResult]:
         query = _validate_search(query, limit)
         params = {
             "query": query,
             "limit": str(limit),
-            "fields": "title,abstract,authors,year,externalIds,url",
+            "fields": "title,abstract,authors,year,publicationDate,externalIds,url",
         }
         url = f"{self.endpoint}?{urllib.parse.urlencode(params)}"
         headers = {"x-api-key": self._api_key} if self._api_key else {}
@@ -288,9 +356,56 @@ class SemanticScholarProvider(_Provider):
                     year=_year(item.get("year")),
                     identifier=identifier,
                     url=_text(item.get("url")),
+                    published=_publication_date(item.get("publicationDate"))
+                    or (str(item["year"]) if _year(item.get("year")) else None),
                 )
             )
         return records
+
+
+class HalProvider(_Provider):
+    name = "hal"
+    endpoint = "https://api.hal.science/search/"
+
+    def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+        query = _validate_search(query, limit)
+        escaped = re.sub(r'([+\-&|!(){}\[\]^"~*?:\\/])', r"\\\1", query)
+        solr_query = f'title_t:"{escaped}" OR abstract_t:"{escaped}"'
+        params = {
+            "q": solr_query,
+            "wt": "json",
+            "fl": "docid,title_s,authFullName_s,producedDateY_i,producedDate_tdate,doiId_s,uri_s,abstract_s",
+            "rows": str(limit),
+        }
+        payload = self._json(f"{self.endpoint}?{urllib.parse.urlencode(params)}")
+        response = payload.get("response") if isinstance(payload, dict) else None
+        docs = response.get("docs") if isinstance(response, dict) else None
+        if not isinstance(docs, list):
+            raise SearchError("HAL returned an unexpected response shape")
+        results = []
+        for item in docs:
+            if not isinstance(item, dict):
+                raise SearchError("HAL returned a malformed document record")
+            title = _first_text(item.get("title_s"))
+            authors = _string_values(item.get("authFullName_s"))
+            doi = _text(item.get("doiId_s"))
+            record_id = _text(item.get("docid"))
+            published = _publication_date(item.get("producedDate_tdate"))
+            if not published:
+                published = _publication_date(item.get("producedDateY_i"))
+            results.append(
+                SearchResult(
+                    provider=self.name,
+                    title=title,
+                    abstract=_first_text(item.get("abstract_s")),
+                    authors=authors,
+                    year=_year(published),
+                    identifier=doi or record_id,
+                    url=_text(item.get("uri_s")),
+                    published=published,
+                )
+            )
+        return results
 
 
 class ArxivProvider(_Provider):
@@ -338,6 +453,7 @@ class ArxivProvider(_Provider):
                     year=_year(published),
                     identifier=identifier,
                     url=entry_url,
+                    published=_publication_date(published),
                 )
             )
         return records

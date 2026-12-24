@@ -17,10 +17,10 @@ E interface et coordination. Référents à choisir en réunion.
 | US-02 | Être prévenu d'un document illisible | Must | D | En cours | 22/12 : lecture dès le dépôt, refus nommé (scan, protégé, abîmé), pages sans texte à confirmer, envoi du dossier |
 | US-03 | Suivre l'avancement de son dossier | Should | E | À faire | |
 | US-04 | Vérifier ce que l'outil a compris du projet | Must | D | En cours | 22/12 : extraction du profil depuis Word et PDF (verrous, objectif, date de début, mots-clés), chaque élément avec son passage ; 23/12 : écran du consultant (corriger, valider, rouvrir), analyse lancée à l'envoi |
-| US-05 | Chercher dans des bases scientifiques reconnues | Must | C | À faire | |
-| US-06 | Aucune source postérieure au projet | Must | C | À faire | |
-| US-07 | Aucune référence inexistante | Must | C | À faire | |
-| US-08 | Voir aussi les brevets antérieurs | Should | C | À faire | |
+| US-05 | Chercher dans des bases scientifiques reconnues | Must | C | En cours | 24/12 : critères et tâches validés par BS ; implémentation sur `search/us-05-bases_BS` |
+| US-06 | Aucune source postérieure au projet | Must | C | Validée | 24/12 : critères et tâches validés par BS |
+| US-07 | Aucune référence inexistante | Must | C | Validée | 24/12 : critères et tâches validés par BS |
+| US-08 | Voir aussi les brevets antérieurs | Should | C | Validée | 24/12 : critères et tâches validés par BS |
 | US-09 | Élargir la recherche quand elle donne trop peu | Should | C | À faire | |
 | US-10 | Les sources les plus proches du verrou en tête | Must | B | À faire | |
 | US-11 | Des corrections qui servent aux dossiers suivants | Should | B | À faire | |
@@ -58,3 +58,5 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 22/12 : EN-10, l'application passe à la base SQLite : dossiers, documents et confirmations sont dans `data/private/dossiers/base.sqlite`, les fichiers PDF et DOCX restent à côté ; deux noms qui ne diffèrent que par les majuscules sont refusés ; un document ne peut plus arriver après l'envoi du dossier ; les dossiers créés avant ce changement ne sont pas repris (données fictives, à recréer).
 - 22/12 : US-04 validée puis En cours, première partie (extraction) : titres et sections reconnus dans les Word et les PDF, verrous en liste, en paragraphe ou en sous-titre, date de début lue ou laissée vide si elle est incomplète ou contradictoire, mots-clés français tirés du texte avec leur vrai passage ; D1 passe en 2 Word et 2 PDF avec une date de début fictive ; reste l'écran de correction et de validation du consultant.
 - 23/12 : US-04, seconde partie : « Envoyer mon dossier » lance l'analyse dans un graphe LangGraph (`src/graph.py`), qui attend ensuite le consultant ; vue consultant avec la liste des dossiers envoyés et l'écran du profil (origine de chaque élément, élément vide marqué, correction, validation, réouverture) ; une analyse qui échoue est signalée et peut être relancée ; nouvelles dépendances `langgraph` et `langgraph-checkpoint-sqlite` ; parcours de D1 testé dans Edge ; reste à vérifier les critères devant un autre membre.
+- 24/12 : US-05 à US-08 : critères et tâches relus et validés par BS avant développement ; branches dédiées suffixées `_BS`, dépendances inter-branches documentées ; identifiants EPO non configurés dans l'environnement.
+- 24/12 : US-05 : adaptateurs OpenAlex, Semantic Scholar, arXiv et HAL ; collecte LangGraph parallèle après validation du profil ; fusion DOI, normalisation `Source`, cache et fixtures publiques; 97 tests et Ruff passent ; Semantic Scholar est limité à HTTP 429 sans clé, relecture croisée à faire.

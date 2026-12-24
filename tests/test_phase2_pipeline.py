@@ -1,4 +1,5 @@
 import tempfile
+import threading
 import unittest
 from pathlib import Path
 
@@ -20,7 +21,7 @@ from src.ingestion.profile import RuleBasedProfileExtractor
 from src.models import EvidenceClaim
 from src.run import run_pipeline
 from src.search.collection import collect_candidates
-from src.search.providers import SearchResult
+from src.search.providers import SearchError, SearchResult
 from src.search.queries import generate_queries
 from src.search.rerank import rank_candidates, tokenize
 
@@ -53,6 +54,22 @@ class StubProvider:
                 url=None,
             ),
         ]
+
+
+class ParallelProvider:
+    def __init__(self, name: str, barrier: threading.Barrier, result: SearchResult | None) -> None:
+        self.name = name
+        self.barrier = barrier
+        self.result = result
+        self.calls = 0
+
+    def search(self, query: str, limit: int = 10) -> list[SearchResult]:
+        self.calls += 1
+        if self.calls == 1:
+            self.barrier.wait(timeout=3)
+        if self.result is None:
+            raise SearchError("provider unavailable")
+        return [self.result]
 
 
 class Phase2PipelineTests(unittest.TestCase):
@@ -159,6 +176,55 @@ class Phase2PipelineTests(unittest.TestCase):
         self.assertEqual(len(collection.candidates), 2)
         self.assertEqual(collection.candidates[0].source_id, "S1")
         self.assertGreater(len(collection.candidates[0].query_ids), 1)
+
+    def test_collector_queries_providers_in_parallel_and_merges_normalized_sources(self) -> None:
+        profile = RuleBasedProfileExtractor().extract(
+            "d1",
+            ingest_directory(
+                Path(__file__).parents[1] / "data/dossiers/dev/d1-vision-industrielle",
+                "d1",
+            ).documents,
+        )
+        barrier = threading.Barrier(4)
+        providers = [
+            ParallelProvider(
+                "openalex",
+                barrier,
+                SearchResult("openalex", "A study", None, ("A. Author",), 2024, "10.1234/EXAMPLE", None),
+            ),
+            ParallelProvider(
+                "semantic_scholar",
+                barrier,
+                SearchResult("semantic_scholar", "A study", "A useful abstract.", (), 2024, "https://doi.org/10.1234/example", None),
+            ),
+            ParallelProvider(
+                "arxiv",
+                barrier,
+                SearchResult("arxiv", "A study", None, (), 2024, "2401.00001", None),
+            ),
+            ParallelProvider("hal", barrier, None),
+        ]
+
+        with tempfile.TemporaryDirectory() as directory:
+            collection = collect_candidates(
+                profile,
+                providers=providers,
+                cache_dir=directory,
+                query_limit=1,
+            )
+
+        self.assertEqual(len(collection.candidates), 1)
+        source = collection.candidates[0].source
+        self.assertEqual(source.doi, "10.1234/example")
+        self.assertEqual(source.provider, "openalex")
+        self.assertEqual(source.authors, ["A. Author"])
+        self.assertEqual(source.abstract, "A useful abstract.")
+        self.assertEqual(source.published, "2024")
+        self.assertTrue(any("hal: provider unavailable" in error for error in collection.errors))
+        self.assertEqual(
+            collection.stats[0].provider,
+            "openalex, semantic_scholar, arxiv",
+        )
 
     def test_bm25_and_report_exports_are_reproducible_and_metadata_based(self) -> None:
         ingestion = ingest_directory(
