@@ -137,5 +137,7 @@ class DossierState(TypedDict, total=False):
     sources: list[Source]
     search_errors: list[str]
     source_warnings: list[str]
+    # Sources pertinentes après la première recherche, puis après chaque relance (US-09).
+    relevant_counts: list[int]
     # Rubrique de la trame -> phrases ; liste vide = « à compléter par le consultant ».
     report: dict[str, list[ReportSentence]]

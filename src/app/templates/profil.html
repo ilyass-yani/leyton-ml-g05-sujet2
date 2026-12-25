@@ -112,6 +112,18 @@
 <section aria-labelledby="sources-heading">
   <h2 id="sources-heading">Résultats de recherche</h2>
   <p>{{ search.sources | length }} source(s) normalisée(s) trouvée(s).</p>
+  {% if search.relevant_counts | length > 1 %}
+  <p role="status">
+    Trop peu de sources pertinentes au départ : recherche élargie {{ search.relevant_counts | length - 1 }} fois
+    ({{ search.relevant_counts | join(" → ") }} sources pertinentes).
+  </p>
+  {% endif %}
+  {% if search.too_few %}
+  <p role="status">
+    <strong>Peu de sources pertinentes</strong> : {{ search.relevant_counts | last }} seulement.
+    Vous pouvez rouvrir le profil et compléter les mots-clés, surtout en anglais.
+  </p>
+  {% endif %}
   {% if search.errors %}
   <ul role="alert">
     {% for error in search.errors %}<li>{{ error }}</li>{% endfor %}

@@ -26,6 +26,17 @@ Crossref n'est pas un fournisseur de collecte dans cette étape; son interrogati
 
 Chaque notice portant un DOI est résolue par l'endpoint exact `GET /works/{doi}` de Crossref. Le DOI, le titre (normalisé pour ignorer la casse et la ponctuation) et l'année doivent correspondre; un DOI absent, une réponse incomplète, un désaccord de métadonnées ou une panne sont signalés et écartés des sources transmises au rapport. Les notices sans DOI restent distinctes et ne sont pas présentées comme vérifiées par Crossref. Les réponses positives et négatives sont cachées par DOI; les erreurs transitoires ne le sont pas.
 
+## Relance d'une recherche trop pauvre (US-09)
+
+Une source est comptée comme pertinente si son titre ou son résumé contient au moins deux mots-clés distincts du profil validé, français ou anglais (accents, majuscules et « s » final ignorés ; un seul suffit si le profil n'en a qu'un). Le compte se fait après les filtres d'antériorité et de DOI. Sous 10 sources pertinentes, le nœud `chercher_sources` du graphe se rappelle, au plus deux fois et avec au plus 8 requêtes par relance :
+
+1. **relance 1** : paires de mots-clés, sans la phrase du verrou, trop longue pour les bases ;
+2. **relance 2** : un mot-clé du projet et un terme fréquent des sources déjà pertinentes qui contiennent ce mot-clé ; sans aucune source pertinente, chaque mot-clé seul.
+
+Les nouvelles sources s'ajoutent aux anciennes sans doublon ; leur identifiant commence par le numéro de la relance (`R1-S4`). Si toutes les bases échouent, il n'y a pas de nouvelle relance et les résultats déjà trouvés sont gardés. L'écran du consultant indique le nombre de relances, le compte après chacune et si le résultat reste sous le seuil. Une source non pertinente au sens de cette règle reste affichée : la règle décide seulement s'il faut relancer.
+
+Les valeurs (2 mots-clés, 10 sources, 2 relances, 8 requêtes) sont des choix de départ dans `src/search/broaden.py`, pas des mesures. Le score du reranker (US-10) remplacera la règle des mots-clés. Le CLI `src.run` n'utilise pas le graphe et ne relance pas.
+
 ## Normalisation et fusion
 
 Chaque adaptateur convertit les métadonnées disponibles en `SearchResult`; le collecteur produit ensuite le contrat partagé `Source`. Les dates gardent leur précision native (`AAAA`, `AAAA-MM` ou `AAAA-MM-JJ`); aucun jour ou mois n'est inventé. Les DOI sont normalisés en minuscules sans préfixe `doi.org`. Les doublons sont fusionnés d'abord par DOI; un titre normalisé peut relier une notice sans DOI à une notice DOI, mais deux DOI explicitement différents ne sont pas fusionnés sur le seul titre. Les champs absents peuvent être complétés à partir d'une notice jumelle; la provenance des requêtes et l'identifiant fournisseur restent auditables.

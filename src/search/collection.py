@@ -180,6 +180,8 @@ def _collect_in_parallel(
 
     checkpoint_path.parent.mkdir(parents=True, exist_ok=True)
     with SqliteSaver.from_conn_string(str(checkpoint_path)) as checkpointer:
+        # Sans cela, une nouvelle collecte du même dossier reprendrait les résultats de la précédente.
+        checkpointer.delete_thread(thread_id)
         graph = builder.compile(checkpointer=checkpointer)
         return graph.invoke(
             {"queries": queries},
@@ -194,13 +196,18 @@ def collect_candidates(
     cache_dir: str | Path = ".cache/search",
     query_limit: int = 15,
     checkpoint_path: str | Path | None = None,
+    queries: list[SearchQuery] | None = None,
 ) -> CollectionResult:
-    """Search providers concurrently, isolate failures, normalize and merge records."""
+    """Search providers concurrently, isolate failures, normalize and merge records.
+
+    `queries` replaces the queries generated from the profile (US-09 broadening).
+    """
     if not providers:
         raise ValueError("at least one search provider is required")
     if not isinstance(limit_per_query, int) or isinstance(limit_per_query, bool) or not 1 <= limit_per_query <= 100:
         raise ValueError("limit_per_query must be between 1 and 100")
-    queries = generate_queries(profile, query_limit)
+    if queries is None:
+        queries = generate_queries(profile, query_limit)
     cache_path = Path(cache_dir)
     state = _collect_in_parallel(
         queries,

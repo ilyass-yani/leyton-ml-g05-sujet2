@@ -9,7 +9,7 @@ import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
 from pathlib import Path
-from typing import NamedTuple, TypedDict
+from typing import Literal, NamedTuple, TypedDict
 
 from langgraph.checkpoint.serde.jsonplus import JsonPlusSerializer
 from langgraph.checkpoint.sqlite import SqliteSaver
@@ -20,6 +20,13 @@ from langgraph.types import Command, interrupt
 
 from src.ingestion import RuleBasedProfileExtractor, ingest_file
 from src.models import DateClaim, DossierState, EvidenceClaim, PassageRef, ProjectProfile, Source
+from src.search.broaden import (
+    MAX_BROADENINGS,
+    MIN_RELEVANT_SOURCES,
+    broader_queries,
+    new_sources,
+    relevant_sources,
+)
 from src.search.collection import collect_candidates
 from src.search.doi_check import verify_sources
 from src.search.prior_art import filter_prior_art
@@ -57,6 +64,8 @@ class SearchReview(NamedTuple):
     sources: list[Source]
     errors: list[str]
     warnings: list[str]
+    relevant_counts: list[int]  # une valeur par recherche : la première, puis chaque relance
+    too_few: bool
 
 
 def _research_providers() -> list[SearchProvider]:
@@ -82,45 +91,65 @@ def _wait_for_consultant(state: DossierState) -> DossierState:
     return {"profile": interrupt("profil à valider")}
 
 
-def _search_sources(state: DossierState, runtime: Runtime[Context]) -> DossierState:
+def _search_sources(
+    state: DossierState, runtime: Runtime[Context]
+) -> Command[Literal["chercher_sources", "__end__"]]:
+    """Une recherche ; le nœud se rappelle lui-même tant qu'il y a trop peu de sources pertinentes (US-09)."""
     profile = state.get("profile")
     if profile is None:
         raise ValueError("the profile must be validated before searching")
     database = runtime.context["database"]
+    counts = state.get("relevant_counts", [])
+    attempt = len(counts)  # 0 : première recherche ; ensuite, numéro de la relance
+    known = state.get("sources", []) if attempt else []
+    errors = state.get("search_errors", []) if attempt else []
+    warnings = state.get("source_warnings", []) if attempt else []
     try:
         collection = collect_candidates(
             profile,
             providers=_research_providers(),
             cache_dir=database.parent / "search-cache",
             checkpoint_path=database,
+            queries=broader_queries(profile, relevant_sources(profile, known), attempt) if attempt else None,
         )
     except SearchError as error:
-        return {
-            "step": "sources_trouvees",
-            "sources": [],
-            "search_errors": [str(error)],
-            "source_warnings": [],
-        }
-    prior_art = filter_prior_art(
-        [candidate.source for candidate in collection.candidates],
-        profile.date_debut.value if profile.date_debut else None,
-    )
+        # Toutes les bases sont en panne : relancer n'apporterait rien, on garde ce qui est déjà trouvé.
+        return Command(
+            update={
+                "step": "sources_trouvees",
+                "sources": known,
+                "search_errors": [*errors, str(error)],
+                "source_warnings": warnings,
+                "relevant_counts": [*counts, counts[-1] if counts else 0],
+            },
+            goto=END,
+        )
+    found = new_sources(known, [candidate.source for candidate in collection.candidates])
+    if attempt:
+        # Chaque collecte numérote à partir de S1 : le préfixe évite deux sources avec le même identifiant.
+        found = [source.model_copy(update={"source_id": f"R{attempt}-{source.source_id}"}) for source in found]
+    prior_art = filter_prior_art(found, profile.date_debut.value if profile.date_debut else None)
     doi_results = verify_sources(
         prior_art.eligible,
         CrossrefProvider(),
         database.parent / "search-cache" / "crossref",
     )
-    warnings = [f"{item.source_id}: {item.reason}" for item in prior_art.excluded]
-    warnings.extend(
-        f"{item.source_id} ({item.status}): {item.reason}"
-        for item in doi_results.excluded
+    sources = [*known, *doi_results.retained]
+    counts = [*counts, len(relevant_sources(profile, sources))]
+    return Command(
+        update={
+            "step": "sources_trouvees",
+            "sources": sources,
+            "search_errors": [*errors, *collection.errors],
+            "source_warnings": [
+                *warnings,
+                *(f"{item.source_id}: {item.reason}" for item in prior_art.excluded),
+                *(f"{item.source_id} ({item.status}): {item.reason}" for item in doi_results.excluded),
+            ],
+            "relevant_counts": counts,
+        },
+        goto="chercher_sources" if counts[-1] < MIN_RELEVANT_SOURCES and attempt < MAX_BROADENINGS else END,
     )
-    return {
-        "step": "sources_trouvees",
-        "sources": doi_results.retained,
-        "search_errors": collection.errors,
-        "source_warnings": warnings,
-    }
 
 
 _BUILDER = StateGraph(DossierState, context_schema=Context)
@@ -130,7 +159,6 @@ _BUILDER.add_node("chercher_sources", _search_sources)
 _BUILDER.add_edge(START, "analyser")
 _BUILDER.add_edge("analyser", "valider_profil")
 _BUILDER.add_edge("valider_profil", "chercher_sources")
-_BUILDER.add_edge("chercher_sources", END)
 
 
 @contextmanager
@@ -157,11 +185,15 @@ def read_profile(database: Path, dossier_id: str) -> ProfileReview:
 def read_search_results(database: Path, dossier_id: str) -> SearchReview:
     with _open(database) as graph:
         state = graph.get_state(_config(dossier_id))
+    counts = state.values.get("relevant_counts", [])
     return SearchReview(
-        state.values.get("step") == "sources_trouvees",
+        # Entre deux relances, les résultats sont encore partiels.
+        state.values.get("step") == "sources_trouvees" and "chercher_sources" not in state.next,
         state.values.get("sources", []),
         state.values.get("search_errors", []),
         state.values.get("source_warnings", []),
+        counts,
+        bool(counts) and counts[-1] < MIN_RELEVANT_SOURCES,
     )
 
 
@@ -196,6 +228,7 @@ def reopen_profile(database: Path, dossier_id: str) -> None:
                 "sources": [],
                 "search_errors": [],
                 "source_warnings": [],
+                "relevant_counts": [],
             },
             as_node="analyser",
         )

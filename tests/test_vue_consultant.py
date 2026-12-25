@@ -200,6 +200,24 @@ class ConsultantTest(unittest.TestCase):
         self.assertIn("Publication fictive commune", page)
         self.assertIn("hal: HTTP 503", page)
 
+    def test_broadened_search_is_shown_and_survives_reopening(self) -> None:
+        self.search_patcher.stop()
+        provider = Mock()
+        provider.name = "openalex"
+        provider.search.return_value = [
+            SearchResult("openalex", "Crack detection: fissures", None, (), 2020, None, None)
+        ]
+        with patch("src.graph._research_providers", return_value=[provider]):
+            dossier_id = self.send()
+            self.validate(dossier_id)
+            page = self.page(dossier_id)
+            self.assertIn("recherche élargie 2 fois", page)
+            self.assertIn("1 → 1 → 1 sources pertinentes", page)
+            self.assertIn("Peu de sources pertinentes", page)
+            self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
+            self.assertEqual(self.validate(dossier_id).status_code, 303)
+        self.assertIn("1 → 1 → 1 sources pertinentes", self.page(dossier_id))
+
     def test_epo_provider_joins_search_fanout_only_when_configured(self) -> None:
         with patch("src.graph.EpoOpsProvider") as provider:
             provider.return_value.name = "epo_ops"
