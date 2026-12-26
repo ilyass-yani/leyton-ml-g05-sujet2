@@ -2,6 +2,7 @@ import html
 import shutil
 import sqlite3
 import tempfile
+import time
 import unittest
 from contextlib import closing
 from datetime import date, timedelta
@@ -403,7 +404,11 @@ class ConsultantTest(unittest.TestCase):
         seen = []
 
         def search(*_args, **_kwargs) -> CollectionResult:
-            seen.append(self.listed("Entreprise Fictive"))
+            # LangGraph enregistre l'état en arrière-plan : la liste peut avoir un instant de retard.
+            deadline = time.monotonic() + 5
+            while "Profil à vérifier" in (row := self.listed("Entreprise Fictive")) and time.monotonic() < deadline:
+                time.sleep(0.02)
+            seen.append(row)
             return CollectionResult([], [], [], [])
 
         with patch("src.graph.collect_candidates", side_effect=search):
