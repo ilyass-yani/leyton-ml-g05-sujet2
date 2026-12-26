@@ -8,14 +8,17 @@
 <table>
   <thead><tr><th scope="col">Client</th><th scope="col">Envoyé le</th><th scope="col">État</th></tr></thead>
   <tbody>
-    {% for dossier, review in dossiers %}
+    {% for dossier, review, search in dossiers %}
     <tr>
       <td><a href="/consultant/{{ dossier.id }}">{{ dossier.client }}</a></td>
       <td>{{ dossier.envoye_le | date_fr }}</td>
       <td>
         {%- if not review.profile %}Analyse non faite
-        {%- elif review.validated %}Profil validé
-        {%- else %}Profil à vérifier{% endif -%}
+        {%- elif not review.validated %}Profil à vérifier
+        {%- elif not search.complete %}Recherche non terminée
+        {%- elif search.draft %}Brouillon prêt à relire
+        {#- Dossier cherché avant US-12 : il n'a pas de brouillon. #}
+        {%- else %}Profil validé{% endif -%}
       </td>
     </tr>
     {% endfor %}

@@ -1,6 +1,8 @@
 import html
+import sqlite3
 import tempfile
 import unittest
+from contextlib import closing
 from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -63,6 +65,14 @@ class ConsultantTest(unittest.TestCase):
 
     def validate(self, dossier_id: str, **changes):
         return self.client.post(f"/consultant/{dossier_id}/profil", data=VALID | changes, follow_redirects=False)
+
+    def listed(self, client: str) -> str:
+        """Ligne du dossier de ce client dans la liste du consultant."""
+        response = self.client.get("/consultant")
+        self.assertEqual(response.status_code, 200)
+        rows = [row for row in html.unescape(response.text).split("<tr>") if f">{client}</a>" in row]
+        self.assertEqual(len(rows), 1)
+        return rows[0]
 
     def review(self, dossier_id: str) -> graph.ProfileReview:
         return graph.read_profile(dossiers.database_path(self.root), dossier_id)
@@ -361,14 +371,61 @@ class ConsultantTest(unittest.TestCase):
         draft = dossiers.create_dossier(self.root, "Brouillon Fictif")
         self.validate(self.send(client="Alpha Fictif"))
         self.send(client="Beta Fictif")
-        page = self.client.get("/consultant").text
-        self.assertNotIn("Brouillon Fictif", page)
-        self.assertRegex(page, r"(?s)Alpha Fictif.*?<td>Profil validé</td>")
-        self.assertRegex(page, r"(?s)Beta Fictif.*?<td>Profil à vérifier</td>")
+        self.assertNotIn("Brouillon Fictif", self.client.get("/consultant").text)
+        self.assertIn("<td>Brouillon prêt à relire</td>", self.listed("Alpha Fictif"))
+        self.assertIn("<td>Profil à vérifier</td>", self.listed("Beta Fictif"))
         for dossier_id in (draft, "0" * 32):
             self.assertEqual(self.client.get(f"/consultant/{dossier_id}").status_code, 404)
             for action in ("analyse", "profil", "profil/rouvrir"):
                 self.assertEqual(self.client.post(f"/consultant/{dossier_id}/{action}").status_code, 404)
+
+    def test_list_shows_the_sending_date(self) -> None:
+        dossier_id = self.send()
+        with closing(sqlite3.connect(dossiers.database_path(self.root))) as db, db:
+            db.execute(
+                "UPDATE dossiers SET cree_le = '2025-01-10T12:00:00+00:00', envoye_le = '2025-02-20T12:00:00+00:00'"
+                " WHERE id = ?",
+                (dossier_id,),
+            )
+        self.assertIn("<td>20/02/2025</td>", self.listed("Entreprise Fictive"))
+
+    def test_list_shows_a_missing_analysis(self) -> None:
+        with (
+            patch("src.graph.ingest_file", side_effect=OSError("disque")),
+            self.assertLogs("src.app.dossiers", "ERROR"),
+        ):
+            self.send()
+        self.assertIn("<td>Analyse non faite</td>", self.listed("Entreprise Fictive"))
+
+    def test_list_shows_a_running_search(self) -> None:
+        dossier_id = self.send()
+        seen = []
+
+        def search(*_args, **_kwargs) -> CollectionResult:
+            seen.append(self.listed("Entreprise Fictive"))
+            return CollectionResult([], [], [], [])
+
+        with patch("src.graph.collect_candidates", side_effect=search):
+            self.validate(dossier_id)
+        self.assertIn("<td>Recherche non terminée</td>", seen[0])
+        self.assertIn("<td>Brouillon prêt à relire</td>", self.listed("Entreprise Fictive"))
+
+    def test_list_shows_an_interrupted_search_until_the_profile_is_validated_again(self) -> None:
+        dossier_id = self.send()
+        with patch("src.graph.collect_candidates", side_effect=RuntimeError("arrêt")), self.assertRaises(RuntimeError):
+            self.validate(dossier_id)
+        self.assertIn("<td>Recherche non terminée</td>", self.listed("Entreprise Fictive"))
+        self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
+        self.assertIn("<td>Profil à vérifier</td>", self.listed("Entreprise Fictive"))
+        self.validate(dossier_id)
+        self.assertIn("<td>Brouillon prêt à relire</td>", self.listed("Entreprise Fictive"))
+
+    def test_list_keeps_the_former_state_of_a_dossier_searched_before_the_drafts(self) -> None:
+        dossier_id = self.send()
+        self.validate(dossier_id)
+        search = graph.read_search_results(dossiers.database_path(self.root), dossier_id)
+        with patch("src.graph.read_search_results", return_value=search._replace(draft=None)):
+            self.assertIn("<td>Profil validé</td>", self.listed("Entreprise Fictive"))
 
     def test_document_text_cannot_inject_html(self) -> None:
         page = self.client.get(
