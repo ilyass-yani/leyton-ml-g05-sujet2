@@ -427,6 +427,20 @@ class ConsultantTest(unittest.TestCase):
         with patch("src.graph.read_search_results", return_value=search._replace(draft=None)):
             self.assertIn("<td>Profil validé</td>", self.listed("Entreprise Fictive"))
 
+    def test_list_opens_the_draft_when_it_exists(self) -> None:
+        dossier_id = self.send()
+        self.validate(dossier_id)
+        self.assertIn(f'href="/consultant/{dossier_id}#draft-heading"', self.listed("Entreprise Fictive"))
+        self.assertIn('<h2 id="draft-heading">Brouillon CIR 2025</h2>', self.page(dossier_id))
+
+    def test_list_opens_the_profile_when_there_is_no_draft(self) -> None:
+        dossier_id = self.send()
+        profile_link = f'href="/consultant/{dossier_id}"'
+        self.assertIn(profile_link, self.listed("Entreprise Fictive"))
+        self.validate(dossier_id)
+        self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
+        self.assertIn(profile_link, self.listed("Entreprise Fictive"))
+
     def test_document_text_cannot_inject_html(self) -> None:
         page = self.client.get(
             f"/consultant/{self.send(data=pdf_bytes([['Verrou : </textarea><script>alert(1)</script>']]))}"
