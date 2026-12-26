@@ -41,7 +41,7 @@ Application web (FastAPI + Jinja2 + HTMX), à ouvrir sur http://127.0.0.1:8000 :
 .venv\Scripts\python -m uvicorn src.app.main:app --reload
 ```
 
-Quand le consultant valide un profil complet, l'application lance la recherche multi-bases et affiche les notices et les erreurs éventuelles. Les filtres d'antériorité et les contrôles DOI indiquent aussi les sources écartées. EPO OPS ajoute les brevets lorsque les variables `EPO_OPS_KEY` et `EPO_OPS_SECRET` sont configurées.
+Quand le consultant valide un profil complet, l'application lance la recherche multi-bases et affiche les notices et les erreurs éventuelles. Si elle trouve moins de 10 sources pertinentes, elle élargit la recherche, deux fois au plus. Les filtres d'antériorité et les contrôles DOI indiquent aussi les sources écartées. EPO OPS ajoute les brevets lorsque les variables `EPO_OPS_KEY` et `EPO_OPS_SECRET` sont configurées.
 
 La vue consultant (http://127.0.0.1:8000/consultant) liste les dossiers envoyés par les clients. Un clic ouvre le brouillon s'il existe, sinon le profil. États possibles :
 
@@ -101,8 +101,17 @@ Le README racine décrit le projet et son lancement; [data/README.md](data/READM
 
 ## Brouillon CIR 2025
 
-Après validation du profil, la vue consultant affiche les extraits et leurs références.
-Les exports Markdown et Word suivent la [même trame](docs/trame_cir.md).
+Une fois le profil validé et la recherche terminée, le brouillon a sa propre page
+(`/consultant/<dossier>/brouillon`), ouverte depuis la liste des dossiers ou depuis le profil.
+Le rapport est à gauche. Un clic sur une phrase, ou Entrée au clavier, affiche sa source à droite :
+
+- **document du client** : nom du document, page (PDF) ou section (Word), passage avec la phrase surlignée;
+- **publication** : auteurs, année, DOI et passage exact du résumé, ou le titre s'il n'y a pas de résumé;
+- **brevet** : numéro, année, lien Espacenet et passage exact.
+
+Une phrase dont le passage n'existe pas est marquée « Source introuvable ».
+Les exports Markdown et Word, produits par la ligne de commande, suivent la [même trame](docs/trame_cir.md).
+Les extraits des documents Word du client ne sont pas encore cités, faute de numéro de page.
 Les cases sans preuve paginée du client ou sans source retenue restent à compléter.
 
 ## Limites Phase 2

@@ -50,6 +50,11 @@
 ## Rapport et reproductibilité
 
 - Le rédacteur utilise un gabarit déterministe.
+- Une seule structure du brouillon (`build_draft` dans `src/generation/cir.py`) : rubrique, case, phrases avec leur passage. La page web, le Markdown et le Word la lisent; elle est reconstruite à chaque lecture, jamais stockée.
+- Les passages des sources citées sont recalculés par `source_passages()`; l'état ne garde que ceux des documents client. Modifier ce découpage rendrait introuvables les passages des brouillons déjà créés : ils seraient signalés, pas affichés avec une autre source.
+- Une phrase n'est reliée à un passage que s'il existe et contient ce texte exact. Sinon elle est marquée « Source introuvable » à l'écran et « passage introuvable » dans les exports.
+- Page du brouillon : chaque phrase est un lien ordinaire. HTMX ne remplace que le panneau de la source; sans JavaScript, le même lien recharge la page. Le titre du panneau reçoit le focus, et « Revenir à la phrase » ramène au rapport.
+- Seules les adresses en `http` ou `https` données par les bases deviennent des liens.
 - Les références de bibliographie sont assemblées par le code depuis les métadonnées reçues, avec l'identifiant/URL d'origine.
 - Deux exports sont générés : Markdown et DOCX; chacun porte la mention visible d'un brouillon à vérifier par un consultant.
 - La graine par défaut est 42. Aucune étape actuelle du pipeline ne tire de nombres aléatoires; la graine est consignée pour les étapes stochastiques futures.
