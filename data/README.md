@@ -17,6 +17,8 @@ Tous les fichiers de ce répertoire sont des dossiers de projet fictifs créés 
 
 Les phrases et leurs étiquettes ont été écrites avec l'aide d'une IA. **Un membre doit les relire et corriger les étiquettes à la main** avant de citer les résultats comme une évaluation humaine.
 
+L'IA qui les a écrites les a relues le 26/12/2026 : aucune étiquette `soutenue` changée, deux types de modification corrigés. Cette relecture ne remplace pas celle d'un membre.
+
 ## Questions techniques représentées
 
 - **D1** : détecter les fissures sous changement conjoint de lot et d'éclairage; mesurer le compromis faux négatifs / faux rejets / latence.
