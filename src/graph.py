@@ -8,7 +8,7 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
-from collections.abc import Iterator
+from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
 from typing import Literal, NamedTuple, TypedDict
@@ -86,6 +86,7 @@ class SearchReview(NamedTuple):
     others: list[Source]
     ranking_method: str
     draft: list[DraftSection] | None = None
+    passages: Sequence[Passage] = ()  # ceux des documents du client
 
 
 def _research_providers() -> list[SearchProvider]:
@@ -239,6 +240,7 @@ def read_search_results(database: Path, dossier_id: str) -> SearchReview:
         state = graph.get_state(_config(dossier_id))
     counts = state.values.get("relevant_counts", [])
     sources = state.values.get("sources", [])
+    passages = state.values.get("passages", [])
     by_id = {source.source_id: source for source in sources}
     # Vide pour un dossier cherché avant US-10 : toutes ses sources restent affichées, sans score.
     ranking = [(by_id[item.source_id], item) for item in state.values.get("ranking", [])]
@@ -254,9 +256,8 @@ def read_search_results(database: Path, dossier_id: str) -> SearchReview:
         ranking,
         [source for source in sources if source.source_id not in ranked_ids],
         state.values.get("ranking_method", ""),
-        build_draft(state.values["report"], state.values.get("passages", []), sources)
-        if state.values.get("report")
-        else None,
+        build_draft(state.values["report"], passages, sources) if state.values.get("report") else None,
+        passages,
     )
 
 

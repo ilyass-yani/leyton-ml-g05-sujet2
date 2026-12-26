@@ -1,0 +1,79 @@
+{% extends "relecture.html" %}
+
+{% block title %}Points de différence : {{ dossier.client }}{% endblock %}
+
+{% macro groupe(titre, statut) %}
+{% set found = notions | selectattr("status", "equalto", statut) | list %}
+<h2>{{ titre }} ({{ found | length }})</h2>
+{% if found %}
+{{ caller(found) }}
+{% else %}
+<p>Aucune notion.</p>
+{% endif %}
+{% endmacro %}
+
+{% macro autres(notion) %}
+{% if notion.others %}
+<p>
+  <strong>Présente dans {{ notion.others }} {{ "autre source" if notion.others == 1 else "autres sources" }}</strong>
+  du dossier, non {{ "retenue" if notion.others == 1 else "retenues" }} : à lire avant de choisir.
+</p>
+{% endif %}
+{% endmacro %}
+
+{% block intro %}
+<h1>Points de différence possibles : {{ dossier.client }}</h1>
+{% if ready %}
+<p><a href="/consultant/{{ dossier.id }}/brouillon">Brouillon CIR 2025</a></p>
+<p>
+  L'outil cherche les mots-clés tirés des documents du client dans les titres et résumés des sources retenues.
+  Il cherche les mots exacts : une source peut dire la même chose autrement. C'est à vous de trancher.
+</p>
+{% if not retained %}
+<p role="status"><strong>Aucune source retenue</strong> : la comparaison est impossible.</p>
+{% endif %}
+{% endif %}
+{% endblock %}
+
+{% block textes %}
+{% if not notions %}
+<p>Aucune notion à comparer : aucun mot-clé français du profil n'a de passage dans les documents du client.</p>
+{% else %}
+{% call(found) groupe("Points de différence possibles", "possible") %}
+<ul>
+  {% for notion in found %}
+  <li>
+    {% with sentence = notion.sentence %}{% include "_lien.html" %}{% endwith %}
+    <p>
+      Point de différence possible : notion absente des titres et résumés
+      {{ "de la seule source retenue" if retained == 1 else "des " ~ retained ~ " sources retenues" }}.
+    </p>
+    {{ autres(notion) }}
+    <p>Équivalents anglais cherchés : {{ notion.english | join(" ; ") }}</p>
+  </li>
+  {% endfor %}
+</ul>
+{% endcall %}
+{% call(found) groupe("Notions non vérifiables", "non_verifiable") %}
+<p>Sans équivalent anglais, l'absence d'un mot français ne prouve rien : la plupart des résumés sont en anglais.</p>
+<ul>
+  {% for notion in found %}
+  <li>
+    {% with sentence = notion.sentence %}{% include "_lien.html" %}{% endwith %}
+    {{ autres(notion) }}
+  </li>
+  {% endfor %}
+</ul>
+{% endcall %}
+{% call(found) groupe("Notions déjà présentes dans les sources retenues", "presente") %}
+<ul>
+  {% for notion in found %}
+  <li>
+    {% with sentence = notion.sentence %}{% include "_lien.html" %}{% endwith %}
+    <p>Présente dans {{ notion.retained }} source{{ "s" if notion.retained > 1 }} sur {{ retained }}.</p>
+  </li>
+  {% endfor %}
+</ul>
+{% endcall %}
+{% endif %}
+{% endblock %}

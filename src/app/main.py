@@ -3,6 +3,7 @@
 Lancer depuis la racine du dépôt : `python -m uvicorn src.app.main:app --reload`
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 
@@ -15,8 +16,9 @@ from fastapi.templating import Jinja2Templates
 from src import graph
 from src.app import dossiers
 from src.app.profil import DATE_FORMAT, correct_profile
-from src.generation.cir import EMPTY
-from src.models import ProjectProfile
+from src.generation.cir import EMPTY, DraftSentence
+from src.generation.differences import compare_notions
+from src.models import ProjectProfile, Source
 
 app = FastAPI(title="Rapports techniques justificatifs CIR/CII")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
@@ -183,34 +185,69 @@ def show_profile(request: Request, dossier_id: str) -> HTMLResponse:
     )
 
 
+def _render_review(
+    request: Request,
+    template: str,
+    dossier: dict,
+    name: str,
+    sentences: list[DraftSentence] | None,
+    chosen: str | None,
+    missing: str,
+    context: dict,
+    sources: Sequence[Source] = (),
+) -> HTMLResponse:
+    """Écran `relecture.html` : `sentences` à gauche (None : `missing` dit pourquoi), source de `chosen` à droite."""
+    sentence = next((s for s in sentences or [] if s.sentence_id == chosen), None)
+    error = None
+    if sentences is None:
+        error = missing
+    elif chosen is not None and sentence is None:
+        error = f"{name.capitalize()} introuvable : cette page a changé depuis son ouverture."
+    elif sentence and sentence.passage is None:
+        error = (
+            f"Source introuvable : le passage {sentence.passage_id} n'existe pas ou ne contient pas cette {name}. "
+            "Ne l'utilisez pas sans la vérifier dans le document."
+        )
+    context |= {
+        "dossier": dossier,
+        "name": name,
+        "ready": sentences is not None,
+        "error": error,
+        "sentence": sentence,
+        # None pour un texte tiré d'un document client.
+        "source": next((s for s in sources if sentence and s.source_id == sentence.source_id), None),
+    }
+    return templates.TemplateResponse(request, template, context, status_code=404 if error else 200)
+
+
 @app.get("/consultant/{dossier_id}/brouillon", response_class=HTMLResponse)
 def show_draft(request: Request, dossier_id: str, phrase: str | None = None) -> HTMLResponse:
-    """Brouillon à gauche ; à droite, la source de `phrase` (identifiant d'une phrase du brouillon)."""
     dossier = _sent_dossier_or_404(dossier_id)
     search = graph.read_search_results(dossiers.database_path(app.state.dossiers_root), dossier_id)
     draft = search.draft if search.complete else None
-    sentences = {s.sentence_id: s for section in draft or [] for cell in section.cells for s in cell.sentences}
-    sentence = sentences.get(phrase)
-    error = None
-    if not draft:
-        error = "Ce dossier n'a pas de brouillon : il est créé une fois le profil validé et la recherche terminée."
-    elif phrase is not None and sentence is None:
-        error = "Phrase introuvable : le brouillon a changé depuis l'ouverture de cette page."
-    elif sentence and sentence.passage is None:
-        error = (
-            f"Source introuvable : le passage {sentence.passage_id} n'existe pas ou ne contient pas cette phrase. "
-            "Ne l'utilisez pas sans la vérifier dans le document."
-        )
-    context = {
-        "dossier": dossier,
-        "draft": draft,
-        "empty": EMPTY,
-        "error": error,
-        "sentence": sentence,
-        # None pour une phrase d'un document client.
-        "source": next((s for s in search.sources if sentence and s.source_id == sentence.source_id), None),
-    }
-    return templates.TemplateResponse(request, "brouillon.html", context, status_code=404 if error else 200)
+    sentences = [s for section in draft for cell in section.cells for s in cell.sentences] if draft else None
+    missing = "Ce dossier n'a pas de brouillon : il est créé une fois le profil validé et la recherche terminée."
+    context = {"draft": draft, "empty": EMPTY}
+    return _render_review(
+        request, "brouillon.html", dossier, "phrase", sentences, phrase, missing, context, search.sources
+    )
+
+
+@app.get("/consultant/{dossier_id}/differences", response_class=HTMLResponse)
+def show_differences(request: Request, dossier_id: str, notion: str | None = None) -> HTMLResponse:
+    """Notions du client comparées aux sources retenues (US-13)."""
+    dossier = _sent_dossier_or_404(dossier_id)
+    database = dossiers.database_path(app.state.dossiers_root)
+    search = graph.read_search_results(database, dossier_id)
+    notions = sentences = None
+    if search.complete:
+        profile = graph.read_profile(database, dossier_id).profile
+        retained = [source for source, _ in search.ranking]
+        notions = compare_notions(profile, search.passages, retained, search.others, {})
+        sentences = [item.sentence for item in notions]
+    missing = "Pas encore de comparaison : elle est faite une fois le profil validé et la recherche terminée."
+    context = {"notions": notions, "retained": len(search.ranking)}
+    return _render_review(request, "differences.html", dossier, "notion", sentences, notion, missing, context)
 
 
 @app.post("/consultant/{dossier_id}/analyse")

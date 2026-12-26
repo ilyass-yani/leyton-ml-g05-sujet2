@@ -1,65 +1,25 @@
-{% extends "base.html" %}
+{% extends "relecture.html" %}
 
 {% block title %}Brouillon : {{ dossier.client }}{% endblock %}
 
-{% block head %}
-<style>
-  /* Rapport et source côte à côte ; l'un sous l'autre sur un petit écran. */
-  @media (min-width: 60rem) {
-    #relecture { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
-    #source { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; }
-  }
-</style>
+{% block intro %}
+<h1>Brouillon CIR 2025 : {{ dossier.client }}</h1>
+{% if draft %}
+<p><a href="/consultant/{{ dossier.id }}/differences">Points de différence possibles</a></p>
+<p>Extraits à vérifier par le consultant. Choisissez une phrase pour voir d'où elle vient.</p>
+{% endif %}
 {% endblock %}
 
-{% block content %}
-<p><a href="/consultant">Tous les dossiers</a></p>
-<p><a href="/consultant/{{ dossier.id }}">Profil et sources de ce dossier</a></p>
-<h1>Brouillon CIR 2025 : {{ dossier.client }}</h1>
-{% if draft %}<p>Extraits à vérifier par le consultant. Choisissez une phrase pour voir d'où elle vient.</p>{% endif %}
-<div id="relecture">
-  {% if draft %}
-  {# Un clic ne remplace que #source ; sans JavaScript, le même lien recharge la page. #}
-  <div hx-boost="true" hx-target="#source" hx-select="#source > *" hx-swap="innerHTML show:none" hx-push-url="false"
-       hx-on::after-request="if (!event.detail.successful && event.detail.xhr.status !== 404)
-                               document.getElementById('source').replaceChildren(
-                                 document.getElementById('echec-source').content.cloneNode(true))">
-    {% for section in draft %}
-    <h2>{{ section.title }}</h2>
-    {% for cell in section.cells %}
-    <h3>{{ cell.label }}</h3>
-    {% for sentence in cell.sentences %}
-    <p><a id="{{ sentence.sentence_id }}" href="/consultant/{{ dossier.id }}/brouillon?phrase={{ sentence.sentence_id }}">{{ sentence.text }}</a>
-      {%- if not sentence.passage %} <strong>Source introuvable</strong>{% endif %}</p>
-    {% else %}
-    <p>{{ empty }}</p>
-    {% endfor %}
-    {% endfor %}
-    {% endfor %}
-  </div>
-  <template id="echec-source">
-    <p role="alert">La source n'a pas pu être chargée. Rechargez la page, puis choisissez la phrase à nouveau.</p>
-  </template>
-  {% endif %}
-  {# HTMX n'affiche pas les réponses 404 sans cet accord : ici, elles expliquent l'erreur. #}
-  <section id="source" aria-labelledby="source-heading"
-           hx-on::before-swap="if (event.detail.xhr.status === 404) event.detail.shouldSwap = true">
-    {# Le titre reçoit le focus : au clavier, on continue par les liens de la source. #}
-    <h2 id="source-heading" tabindex="-1" {{ "autofocus" if sentence or error }}>
-      {{- "Source de la phrase" if draft else "Pas de brouillon" -}}
-    </h2>
-    {% if error %}
-    <p role="alert">{{ error }}</p>
-    {% elif sentence %}
-    {% include "_source.html" %}
-    {% else %}
-    <p>Aucune phrase choisie.</p>
-    {% endif %}
-    {% if sentence %}
-    <p><a href="#{{ sentence.sentence_id }}">Revenir à la phrase</a></p>
-    {% elif error and draft %}
-    <p><a href="/consultant/{{ dossier.id }}/brouillon">Rouvrir le brouillon</a></p>
-    {% endif %}
-  </section>
-</div>
+{% block textes %}
+{% for section in draft %}
+<h2>{{ section.title }}</h2>
+{% for cell in section.cells %}
+<h3>{{ cell.label }}</h3>
+{% for sentence in cell.sentences %}
+<p>{% include "_lien.html" %}</p>
+{% else %}
+<p>{{ empty }}</p>
+{% endfor %}
+{% endfor %}
+{% endfor %}
 {% endblock %}
