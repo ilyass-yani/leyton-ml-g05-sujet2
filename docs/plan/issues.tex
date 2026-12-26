@@ -357,15 +357,23 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
 \begin{itemize}
   \item les notions sont présentées comme \og points de différence possibles \fg, jamais
         affirmées ;
+  \item une notion française sans équivalent anglais saisi par le consultant est \og non
+        vérifiable \fg, jamais une différence ;
+  \item une notion présente dans des sources trouvées mais non retenues est signalée ;
   \item chacune est reliée au passage du client d'où elle vient ;
-  \item le consultant confirme ou rejette chaque point.
+  \item le consultant confirme ou rejette chaque point ; son choix survit à un redémarrage ;
+  \item un point confirmé n'entre pas dans le rapport : le consultant rédige la comparaison.
 \end{itemize}
 \taches
 \begin{itemize}
-  \item calcul des notions du client absentes des sources retenues ;
-  \item affichage et confirmation dans la vue consultant.
+  \item calcul des notions du client (mots-clés avec un passage d'origine) absentes des titres et
+        résumés des sources retenues ;
+  \item page dans la vue consultant : notions, passage, équivalents anglais, confirmation ;
+  \item enregistrement des équivalents et des choix \textbf{(accord du groupe :
+        \texttt{schema.sql})} ; si le profil est rouvert, un rejet reste, une confirmation est à
+        refaire.
 \end{itemize}
-\necessite{US-12}
+\necessite{US-12, US-16}
 
 \carte{US-14}{Une alerte sur les extraits mal choisis}{Could}
 \entantque{consultant}{être alerté quand un extrait ne soutient pas vraiment la phrase qu'il
