@@ -19,9 +19,11 @@ from collections.abc import Iterator
 from contextlib import contextmanager
 from datetime import datetime, timezone
 from pathlib import Path, PureWindowsPath
+from typing import Literal
 
 from src import graph
 from src.ingestion import UnreadableDocumentError, ingest_file
+from src.models import Source
 
 LOGGER = logging.getLogger(__name__)
 SCHEMA = (Path(__file__).resolve().parents[1] / "schema.sql").read_text(encoding="utf-8")
@@ -213,6 +215,24 @@ def send_dossier(root: Path, dossier_id: str) -> list[str]:
     if not errors:
         analyze_dossier(root, dossier_id)
     return errors
+
+
+def record_correction(root: Path, dossier_id: str, source: Source, action: Literal["retrait", "ajout"]) -> None:
+    """Garde une copie de la source corrigée : elle reste lisible même si la recherche est refaite (US-11)."""
+    with _database(root) as db:
+        db.execute(
+            "INSERT INTO corrections (dossier_id, source, action, faite_le) VALUES (?, ?, ?, ?)",
+            (dossier_id, source.model_dump_json(), action, _now()),
+        )
+
+
+def list_corrections(root: Path, dossier_id: str) -> list[dict]:
+    """Corrections du dossier, la plus ancienne d'abord : `source`, `action` et `faite_le`."""
+    with _database(root) as db:
+        rows = db.execute(
+            "SELECT source, action, faite_le FROM corrections WHERE dossier_id = ? ORDER BY id", (dossier_id,)
+        )
+        return [dict(row) | {"source": Source.model_validate_json(row["source"])} for row in rows]
 
 
 def analyze_dossier(root: Path, dossier_id: str) -> str | None:
