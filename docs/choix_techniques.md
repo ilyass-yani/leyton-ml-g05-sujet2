@@ -55,6 +55,16 @@
 - Les mots-clés anglais du profil ne servent pas d'équivalents : rien ne dit à quelle notion française ils correspondent.
 - La table `points_difference` garde les équivalents et le choix. Changer les équivalents efface le choix; rouvrir le profil transforme une confirmation en « à reconfirmer », car les sources vont changer.
 
+## Alerte sur une phrase reformulée
+
+- Comparaison : la reformulation du consultant contre le passage d'origine. Les phrases du brouillon sont copiées mot pour mot, les comparer à leur passage n'apprendrait rien.
+- Modèle : `mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` en ONNX int8 sur CPU, sans fine-tuning : entraîné sur SciFact, il n'a pas fait mieux sur les données de développement.
+- Un modèle plus petit (`multilingual-MiniLMv2-L6-mnli-xnli`) est trois fois plus rapide, mais sépare moins bien les phrases françaises (AUC de 0,87 contre 0,97 sur le développement, avec les fichiers ONNX publiés par l'auteur).
+- Le seuil est écrit à côté du modèle (`seuil.json`), car il n'est valable que pour lui.
+- Toute erreur donne « vérification non faite ». Un passage trop long n'est pas coupé : la partie enlevée pourrait être celle qui soutient la phrase.
+- Le journal de l'application note le type de l'erreur, jamais le texte du client.
+- Données, mesures, limites, licences et différence avec ALCE : [alerte.md](alerte.md).
+
 ## Rapport et reproductibilité
 
 - Le rédacteur utilise un gabarit déterministe.

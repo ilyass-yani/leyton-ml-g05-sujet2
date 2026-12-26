@@ -1,4 +1,4 @@
-# Entraînement du reranker (US-10), sur Colab ou Kaggle. L'application et la CI n'en ont pas besoin.
+# Entraînement et export du reranker (US-10) et du vérificateur (US-14). L'application et la CI n'en ont pas besoin.
 -r requirements.txt
 huggingface-hub
 onnx

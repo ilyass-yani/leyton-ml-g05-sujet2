@@ -23,6 +23,7 @@ from src.models import Passage, RankedSource, Source
 from src.search.collection import Candidate, CollectionResult
 from src.search.providers import SearchError, SearchResult
 from src.search.rerank import source_passages
+from src.verification import alerte
 
 LOCK = "Le bruit masque le signal utile."
 PDF = pdf_bytes(
@@ -626,6 +627,89 @@ class ConsultantTest(unittest.TestCase):
         ):
             self.assertIn(expected, panel)
         self.assertNotIn("DOI", panel)
+
+    def rewrite(self, dossier_id: str, phrase: str, text: str, status: str = "alerte") -> tuple[str, Mock]:
+        with patch("src.app.main.check", return_value=status) as check:
+            response = self.client.post(f"/consultant/{dossier_id}/brouillon", data={"phrase": phrase, "texte": text})
+        self.assertEqual(response.status_code, 200)
+        return html.unescape(response.text), check
+
+    def test_alert_is_shown_under_the_rewritten_sentence_and_nothing_is_saved(self) -> None:
+        passage = Passage(
+            passage_id="p1", origin="document", source_id="spec.pdf", page=2, offset=0, text=f"Avant. {LOCK}"
+        )
+        with self.simulated_draft(LOCK, passage, "spec.pdf") as dossier_id:
+            before = self.page(dossier_id, "/brouillon?phrase=test-1")
+            page, check = self.rewrite(dossier_id, "test-1", "  Le bruit ne masque rien.  ")
+            check.assert_called_once_with(f"Avant. {LOCK}", LOCK, "Le bruit ne masque rien.")
+            # Sous la phrase concernée, à gauche ; la source reste affichée à droite, avec le texte à corriger.
+            self.assertRegex(page, rf'id="test-1"[^>]*>{LOCK}</a></p>\s+<div id="resultat" tabindex="-1"[^>]*>\s+<p><strong>Alerte')
+            self.assertLess(page.index("<strong>Alerte"), page.index('<section id="source"'))
+            self.assertIn(f"Avant. <mark>{LOCK}</mark>", page)
+            self.assertRegex(page, r"<textarea[^>]*>Le bruit ne masque rien\.</textarea>")
+            self.assertEqual(self.page(dossier_id, "/brouillon?phrase=test-1"), before)
+        self.assertNotIn('id="resultat"', before)
+        self.assertRegex(before, rf"<textarea[^>]*>{LOCK}</textarea>")
+
+    def test_only_the_verified_sentence_gets_the_result(self) -> None:
+        dossier_id = self.sent_with_sources()
+        links = self.sentence_links(dossier_id)
+        self.assertGreater(len(links), 1)
+        chosen = links[-1][0].partition("?phrase=")[2]
+        page, _ = self.rewrite(dossier_id, chosen, "Autre phrase.")
+        self.assertEqual(page.count('id="resultat"'), 1)
+        self.assertIn(f'id="{chosen}"', page[: page.index('id="resultat"')].rpartition("<a ")[2])
+
+    def test_each_result_has_its_own_message(self) -> None:
+        dossier_id = self.sent_with_sources()
+        phrase = self.sentence_links(dossier_id)[0][0].partition("?phrase=")[2]
+        messages = {
+            "alerte": "<strong>Alerte</strong>",
+            "sans_alerte": "Aucune alerte",
+            "identique": "Phrase inchangée",
+            "non_faite": "<strong>Vérification non faite</strong>",
+        }
+        for status, message in messages.items():
+            with self.subTest(status):
+                page, _ = self.rewrite(dossier_id, phrase, "Autre phrase.", status)
+                self.assertEqual([m for m in messages.values() if m in page], [message])
+
+    def test_without_the_model_the_page_never_says_no_alert(self) -> None:
+        dossier_id = self.sent_with_sources()
+        phrase = self.sentence_links(dossier_id)[0][0].partition("?phrase=")[2]
+        alerte._load.cache_clear()
+        with patch.object(alerte, "MODEL_DIR", self.root / "absent"), self.assertLogs(alerte.LOGGER, "WARNING"):
+            response = self.client.post(f"/consultant/{dossier_id}/brouillon", data={"phrase": phrase, "texte": "Autre."})
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("<strong>Vérification non faite</strong>", response.text)
+        self.assertNotIn("Aucune alerte", response.text)
+
+    def test_empty_unknown_or_unsourced_sentence_is_not_verified(self) -> None:
+        with self.simulated_draft(LOCK, None, "X") as dossier_id, patch("src.app.main.check") as check:
+            url = f"/consultant/{dossier_id}/brouillon"
+            self.assertNotIn("<textarea", self.client.get(f"{url}?phrase=test-1").text)
+            for phrase, message in (("test-1", "Source introuvable"), ("test-9", "Phrase introuvable")):
+                response = self.client.post(url, data={"phrase": phrase, "texte": "Autre."})
+                self.assertEqual(response.status_code, 404)
+                self.assertIn(f'<p role="alert">{message}', response.text)
+        dossier_id = self.sent_with_sources()
+        phrase = self.sentence_links(dossier_id)[0][0].partition("?phrase=")[2]
+        with patch("src.app.main.check", check):
+            response = self.client.post(f"/consultant/{dossier_id}/brouillon", data={"phrase": phrase, "texte": "  "})
+        self.assertEqual(response.status_code, 200)
+        self.assertNotIn('id="resultat"', response.text)
+        check.assert_not_called()
+
+    def test_rewritten_text_cannot_inject_html(self) -> None:
+        dossier_id = self.sent_with_sources()
+        phrase = self.sentence_links(dossier_id)[0][0].partition("?phrase=")[2]
+        with patch("src.app.main.check", return_value="alerte"):
+            response = self.client.post(
+                f"/consultant/{dossier_id}/brouillon",
+                data={"phrase": phrase, "texte": "</textarea><script>alert(1)</script>"},
+            )
+        self.assertNotIn("<script>alert", response.text)
+        self.assertEqual(response.text.count("&lt;script&gt;alert(1)"), 2)
 
     def test_draft_page_says_when_there_is_no_draft(self) -> None:
         dossier_id = self.send()

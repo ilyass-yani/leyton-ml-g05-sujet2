@@ -87,13 +87,14 @@ Les tests utilisent des fournisseurs simulés, sans réseau ni clé. La CI lance
 (état des cartes). Plan de travail et backlog : `docs/plan/`.
 
 - `docs/cadrage.md`, `docs/glossaire.md`, `docs/architecture.md`
-- `docs/sources.md`, `docs/requetes-recherche.md`, `docs/reranker.md`, `docs/choix_techniques.md`, `docs/organisation.md`
+- `docs/sources.md`, `docs/requetes-recherche.md`, `docs/reranker.md`, `docs/alerte.md`, `docs/choix_techniques.md`, `docs/organisation.md`
 - `data/dossiers/dev/` : dossiers fictifs de développement
 - `data/dossiers/holdout/` : brouillon déjà consulté, pas un vrai jeu scellé
 - `src/models.py`, `src/schema.sql` : types partagés et tables de la base
 - `src/graph.py` : étapes d'un dossier dans l'application (LangGraph)
 - `src/ingestion/`, `src/search/`, `src/generation/`, `src/run.py` : pipeline
 - `src/training/` : données et fine-tuning du reranker, sur une machine avec GPU (`requirements-ml.txt`)
+- `src/verification/` : alerte sur les phrases reformulées, son entraînement et sa mesure
 - `src/app/` : application web; `src/evaluation/` : mesures (Recall@k, nDCG@k, bootstrap)
 - `tests/` : tests unitaires hors ligne et tests E2E à fournisseurs simulés
 
@@ -128,6 +129,19 @@ base. Si le profil est rouvert, un rejet reste et une confirmation est à refair
 le rapport : le consultant rédige la comparaison. L'outil cherche les mots exacts, donc une source peut dire la même
 chose autrement; il signale aussi les notions présentes dans des sources trouvées mais non retenues.
 
+## Alerte sur une phrase reformulée
+
+Dans la page du brouillon, le consultant peut essayer une reformulation de la phrase choisie. L'outil la compare au
+passage d'origine et affiche le résultat sous la phrase :
+
+- **Alerte** : le passage ne semble pas soutenir la reformulation;
+- **Aucune alerte** : à relire quand même, l'outil peut se tromper;
+- **Vérification non faite** : le modèle n'est pas installé, est en panne, ou le texte est trop long.
+
+L'essai n'est pas enregistré et ne change pas le rapport. Le modèle tourne sur CPU et reste hors de Git :
+installation, mesures et licences dans [docs/alerte.md](docs/alerte.md). Sur 48 phrases françaises, environ 8 alertes
+sur 10 sont justifiées et 7 erreurs sur 10 sont signalées; ce petit jeu reste à relire par un membre.
+
 ## Limites Phase 2
 
-Le pipeline produit un brouillon reproductible et expose les sources candidates. La pertinence scientifique doit encore être évaluée humainement; BM25 n'est pas une preuve de pertinence. Le vérificateur de citations, l'évaluation ML, le rapport manuel de comparaison et le scellement d'un nouveau jeu de test sont prévus dans les phases suivantes.
+Le pipeline produit un brouillon reproductible et expose les sources candidates. La pertinence scientifique doit encore être évaluée humainement; BM25 n'est pas une preuve de pertinence. L'évaluation ML du classement, le rapport manuel de comparaison et le scellement d'un nouveau jeu de test sont prévus dans les phases suivantes.

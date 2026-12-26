@@ -20,6 +20,7 @@ from src.app.profil import DATE_FORMAT, correct_profile
 from src.generation.cir import EMPTY, DraftSentence
 from src.generation.differences import Notion, compare_notions
 from src.models import ProjectProfile, Source
+from src.verification.alerte import check
 
 app = FastAPI(title="Rapports techniques justificatifs CIR/CII")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
@@ -221,17 +222,32 @@ def _render_review(
     return templates.TemplateResponse(request, template, context, status_code=404 if error else 200)
 
 
-@app.get("/consultant/{dossier_id}/brouillon", response_class=HTMLResponse)
-def show_draft(request: Request, dossier_id: str, phrase: str | None = None) -> HTMLResponse:
+def _render_draft(request: Request, dossier_id: str, phrase: str | None, rewritten: str = "") -> HTMLResponse:
+    """Page du brouillon ; `rewritten` : reformulation de `phrase` à comparer à son passage (US-14)."""
     dossier = _sent_dossier_or_404(dossier_id)
     search = graph.read_search_results(dossiers.database_path(app.state.dossiers_root), dossier_id)
     draft = search.draft if search.complete else None
     sentences = [s for section in draft for cell in section.cells for s in cell.sentences] if draft else None
     missing = "Ce dossier n'a pas de brouillon : il est créé une fois le profil validé et la recherche terminée."
-    context = {"draft": draft, "empty": EMPTY}
+    sentence = next((s for s in sentences or [] if s.sentence_id == phrase), None)
+    verified = None
+    if rewritten and sentence and sentence.passage:
+        verified = {"text": rewritten, "status": check(sentence.passage.text, sentence.text, rewritten)}
+    context = {"draft": draft, "empty": EMPTY, "chosen": phrase, "verified": verified}
     return _render_review(
         request, "brouillon.html", dossier, "phrase", sentences, phrase, missing, context, search.sources
     )
+
+
+@app.get("/consultant/{dossier_id}/brouillon", response_class=HTMLResponse)
+def show_draft(request: Request, dossier_id: str, phrase: str | None = None) -> HTMLResponse:
+    return _render_draft(request, dossier_id, phrase)
+
+
+@app.post("/consultant/{dossier_id}/brouillon", response_class=HTMLResponse)
+def verify_rewriting(request: Request, dossier_id: str, phrase: str = Form(), texte: str = Form("")) -> HTMLResponse:
+    """Compare une reformulation à son passage, sans l'enregistrer : modifier le rapport relève d'US-18."""
+    return _render_draft(request, dossier_id, phrase, texte.strip())
 
 
 def _notions(dossier_id: str) -> tuple[list[Notion] | None, int]:

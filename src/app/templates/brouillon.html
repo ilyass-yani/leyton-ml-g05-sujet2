@@ -2,11 +2,31 @@
 
 {% block title %}Brouillon : {{ dossier.client }}{% endblock %}
 
+{% macro resultat() %}
+{# Reçoit le focus après l'envoi du formulaire, dont l'adresse finit par #resultat. La marge laisse voir la phrase. #}
+<div id="resultat" tabindex="-1" style="scroll-margin-top: 8rem">
+  {% if verified.status == "alerte" %}
+  <p><strong>Alerte</strong> : le passage ne semble pas soutenir cette reformulation. Relisez-le avant d'utiliser la phrase.</p>
+  {% elif verified.status == "sans_alerte" %}
+  <p>Aucune alerte sur cette reformulation. L'outil peut se tromper : relisez le passage.</p>
+  {% elif verified.status == "identique" %}
+  <p>Phrase inchangée : elle vient mot pour mot du passage, il n'y a rien à vérifier.</p>
+  {% else %}
+  <p>
+    <strong>Vérification non faite</strong> : le modèle est absent ou en panne, ou le texte est trop long.
+    Comparez vous-même la phrase à son passage.
+  </p>
+  {% endif %}
+  <blockquote>{{ verified.text }}</blockquote>
+  <p><a href="#reformulation" hx-boost="false">Modifier la reformulation</a></p>
+</div>
+{% endmacro %}
+
 {% block intro %}
 <h1>Brouillon CIR 2025 : {{ dossier.client }}</h1>
 {% if draft %}
 <p><a href="/consultant/{{ dossier.id }}/differences">Points de différence possibles</a></p>
-<p>Extraits à vérifier par le consultant. Choisissez une phrase pour voir d'où elle vient.</p>
+<p>Extraits à vérifier par le consultant. Choisissez une phrase pour voir d'où elle vient ou pour en vérifier une reformulation.</p>
 {% endif %}
 {% endblock %}
 
@@ -17,9 +37,24 @@
 <h3>{{ cell.label }}</h3>
 {% for sentence in cell.sentences %}
 <p>{% include "_lien.html" %}</p>
+{% if verified and sentence.sentence_id == chosen %}{{ resultat() }}{% endif %}
 {% else %}
 <p>{{ empty }}</p>
 {% endfor %}
 {% endfor %}
 {% endfor %}
+{% endblock %}
+
+{% block apres_source %}
+<h3>Vérifier une reformulation</h3>
+{# Hors de la zone hx-boost : la page entière change, le résultat s'affiche sous la phrase concernée. #}
+<form method="post" action="{{ request.url.path }}#resultat">
+  <input type="hidden" name="phrase" value="{{ sentence.sentence_id }}">
+  <p>
+    <label for="reformulation">Phrase reformulée</label><br>
+    <textarea id="reformulation" name="texte" rows="5" cols="50" required>{{ verified.text if verified else sentence.text }}</textarea>
+  </p>
+  <p>L'outil la compare au passage exact ci-dessus. Cet essai n'est pas enregistré et ne change pas le rapport.</p>
+  <button type="submit">Comparer au passage</button>
+</form>
 {% endblock %}

@@ -1,7 +1,7 @@
 {% extends "base.html" %}
 {# Deux colonnes (US-16) : les textes à vérifier à gauche, la source de celui qui est choisi à droite.
    Attend `name` (« phrase » ou « notion », aussi le paramètre de l'adresse), `ready` (il y a des textes à
-   vérifier), `error`, `sentence` et `source`. #}
+   vérifier), `error`, `sentence` et `source`. Le bloc `apres_source` complète la colonne de droite. #}
 
 {% block head %}
 <style>
@@ -41,6 +41,7 @@
     <p role="alert">{{ error }}</p>
     {% elif sentence %}
     {% include "_source.html" %}
+    {% block apres_source %}{% endblock %}
     {% else %}
     <p>Aucune {{ name }} choisie.</p>
     {% endif %}
