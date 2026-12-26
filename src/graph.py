@@ -20,6 +20,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
+from src.generation.cir import extract, render_sections
 from src.ingestion import RuleBasedProfileExtractor, ingest_file
 from src.models import (
     DateClaim,
@@ -29,6 +30,7 @@ from src.models import (
     PassageRef,
     ProjectProfile,
     RankedSource,
+    ReportSentence,
     Source,
 )
 from src.search.broaden import (
@@ -57,7 +59,7 @@ LOGGER = logging.getLogger(__name__)
 
 # Seuls types de src/models.py que LangGraph a le droit de relire : à compléter quand l'état en contient d'autres.
 _SERDE = JsonPlusSerializer(
-    allowed_msgpack_modules=[ProjectProfile, EvidenceClaim, DateClaim, PassageRef, Source, RankedSource, Passage]
+    allowed_msgpack_modules=[ProjectProfile, EvidenceClaim, DateClaim, PassageRef, Source, RankedSource, Passage, ReportSentence]
 )
 
 
@@ -83,6 +85,7 @@ class SearchReview(NamedTuple):
     ranking: list[tuple[Source, RankedSource]]  # sources retenues, la plus proche du verrou en tête
     others: list[Source]
     ranking_method: str
+    draft: list[tuple[str, str]] | None = None
 
 
 def _research_providers() -> list[SearchProvider]:
@@ -101,7 +104,7 @@ def _research_providers() -> list[SearchProvider]:
 def _analyze(state: DossierState, runtime: Runtime[Context]) -> DossierState:
     dossier_id = state["dossier_id"]
     documents = [ingest_file(path, dossier_id) for path in runtime.context["documents"]]
-    return {"step": "analyse", "profile": RuleBasedProfileExtractor().extract(dossier_id, documents)}
+    return {"step": "analyse", "passages": [p for doc in documents for p in doc.passages], "profile": RuleBasedProfileExtractor().extract(dossier_id, documents)}
 
 
 def _wait_for_consultant(state: DossierState) -> DossierState:
@@ -183,6 +186,8 @@ def _rank_sources(state: DossierState) -> DossierState:
             "sources": [source for source, _ in ordered],
             "ranking": justify(query, ordered[:TOP_K], scorer),
             "ranking_method": method,
+            "step": "rapport_pret",
+            "report": extract(profile, state.get("passages", []), [s for s, _ in ordered[:TOP_K]], scorer),
         }
 
     try:
@@ -240,7 +245,7 @@ def read_search_results(database: Path, dossier_id: str) -> SearchReview:
     ranked_ids = {item.source_id for _, item in ranking}
     return SearchReview(
         # Entre deux relances ou avant le classement, les résultats sont encore partiels.
-        state.values.get("step") == "sources_trouvees" and not state.next,
+        state.values.get("step") in {"sources_trouvees", "rapport_pret"} and not state.next,
         sources,
         state.values.get("search_errors", []),
         state.values.get("source_warnings", []),
@@ -249,6 +254,7 @@ def read_search_results(database: Path, dossier_id: str) -> SearchReview:
         ranking,
         [source for source in sources if source.source_id not in ranked_ids],
         state.values.get("ranking_method", ""),
+        render_sections(state.values["report"], state.values.get("passages", [])) if state.values.get("report") else None,
     )
 
 
@@ -281,6 +287,7 @@ def reopen_profile(database: Path, dossier_id: str) -> None:
             {
                 "step": "analyse",
                 "sources": [],
+                "report": {},
                 "ranking": [],
                 "ranking_method": "",
                 "search_errors": [],

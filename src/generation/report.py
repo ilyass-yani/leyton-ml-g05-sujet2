@@ -7,33 +7,25 @@ from pathlib import Path
 from typing import Protocol, Sequence
 
 from docx import Document
-from pydantic import BaseModel, ConfigDict, Field
 
-from src.models import ProjectProfile
-from src.search.rerank import RankedCandidate
+from src.models import Passage, ProjectProfile
+from src.search.rerank import RankedCandidate, Scorer, bm25_scores
 
-
-class ReportSections(BaseModel):
-    model_config = ConfigDict(extra="forbid")
-
-    contexte: str = Field(min_length=1)
-    etat_de_l_art: str = Field(min_length=1)
-    verrous: str = Field(min_length=1)
-    travaux_realises: str = Field(min_length=1)
-    incertitudes_levees: str = Field(min_length=1)
+from .cir import EMPTY, Cells, extract, render_sections
 
 
 @dataclass(frozen=True)
 class Report:
     dossier_id: str
     title: str
-    sections: ReportSections
+    sections: Cells
+    passages: Sequence[Passage]
     ranked_sources: list[RankedCandidate]
     disclaimer: str = (
         "Brouillon généré automatiquement, à valider par un consultant. "
         "Ce document ne constitue pas un avis fiscal ou juridique."
     )
-    writer: str = "template-v1"
+    writer: str = "cir-2025"
 
 
 class ReportWriter(Protocol):
@@ -44,100 +36,30 @@ class ReportWriter(Protocol):
         profile: ProjectProfile,
         ranked_sources: Sequence[RankedCandidate],
         dossier_title: str,
-    ) -> ReportSections:
-        ...
+        *,
+        passages: Sequence[Passage],
+        scorer: Scorer,
+    ) -> Cells: ...
 
 
 class TemplateReportWriter:
-    """Deterministic writer that describes evidence without adding facts."""
-
-    name = "template-v1"
+    name = "cir-2025"
 
     def write(
         self,
         profile: ProjectProfile,
         ranked_sources: Sequence[RankedCandidate],
         dossier_title: str,
-    ) -> ReportSections:
-        objective = _claim_text(profile.objective)
-        context = (
-            f"Projet étudié : {dossier_title}.\n\n{objective}"
-            if objective
-            else f"Projet étudié : {dossier_title}. Aucun contexte technique n'a été extrait."
+        *,
+        passages: Sequence[Passage],
+        scorer: Scorer,
+    ) -> Cells:
+        return extract(
+            profile,
+            passages,
+            [item.candidate.source for item in ranked_sources],
+            scorer,
         )
-        state_of_art: list[str] = []
-        if not ranked_sources:
-            state_of_art.append(
-                "Aucune source n'a été récupérée. Relancer la recherche et vérifier "
-                "les requêtes avant toute analyse de l'état de l'art."
-            )
-        for item in ranked_sources:
-            source = item.candidate.source
-            title = source.title
-            abstract = source.abstract or "[aucun résumé disponible]"
-            abstract = _truncate(abstract, 700)
-            why = (
-                f"Score de classement : {item.score:.3f}. Passage le plus proche du verrou : "
-                f"« {item.passage.text} » "
-                if item.passage
-                else ""
-            )
-            state_of_art.append(
-                f"- [{item.candidate.source_id}] **{title}** "
-                f"({source.published or 'année inconnue'}; {source.provider}; "
-                f"identifiant : {source.doi or item.candidate.provider_identifier or source.patent_number or 'absent'}). "
-                f"Résumé fourni par la base : {abstract} "
-                f"{why}"
-                "Candidat bibliographique à vérifier; sa pertinence n'est pas "
-                "établie par le seul classement automatique."
-            )
-        locks = _claim_list(profile.verrous)
-        uncertainties = _claim_list(profile.incertitudes)
-        tested_hypotheses = _claim_list(profile.hypotheses_testees)
-        proposed_hypotheses = _claim_list(profile.hypotheses_proposees)
-        results = _claim_list(profile.resultats_essais)
-        performed = (
-            "Les pièces fournies décrivent les éléments suivants; aucun résultat "
-            "expérimental réel n'est établi par ce prototype:\n\n" + results
-            if results
-            else "Aucun travail expérimental ni résultat mesuré n'est établi par "
-            "les pièces fournies. Les protocoles éventuels sont des propositions "
-            "synthétiques et doivent être distingués des travaux réellement menés."
-        )
-        resolved = "Aucune incertitude levée n'est documentée dans les pièces fournies."
-        if uncertainties:
-            resolved += "\n\nPoints ouverts à vérifier :\n\n" + uncertainties
-        if tested_hypotheses:
-            performed += "\n\nHypothèses explicitement testées dans les pièces :\n\n" + tested_hypotheses
-        if proposed_hypotheses:
-            performed += "\n\nHypothèses ou essais envisagés (non présentés comme réalisés) :\n\n" + proposed_hypotheses
-        return ReportSections(
-            contexte=context,
-            etat_de_l_art="\n\n".join(state_of_art),
-            verrous=locks or "Aucun verrou technique n'a pu être extrait.",
-            travaux_realises=performed,
-            incertitudes_levees=resolved,
-        )
-
-
-def _claim_text(claim) -> str:
-    if claim is None:
-        return ""
-    refs = ", ".join(
-        f"{reference.doc_id}:{reference.offset}" for reference in claim.evidence
-    )
-    return f"{claim.text} [Dossier: {refs}]"
-
-
-def _claim_list(claims) -> str:
-    if not claims:
-        return ""
-    return "\n".join(f"- {_claim_text(claim)}" for claim in claims)
-
-
-def _truncate(value: str, max_chars: int) -> str:
-    compact = " ".join(value.split())
-    return compact if len(compact) <= max_chars else compact[: max_chars - 1] + "…"
 
 
 def create_report(
@@ -146,13 +68,19 @@ def create_report(
     profile: ProjectProfile,
     ranked_sources: list[RankedCandidate],
     writer: ReportWriter | None = None,
+    *,
+    passages: Sequence[Passage] = (),
+    scorer: Scorer = bm25_scores,
 ) -> Report:
     selected_writer = writer or TemplateReportWriter()
-    sections = selected_writer.write(profile, ranked_sources, title)
+    sections = selected_writer.write(
+        profile, ranked_sources, title, passages=passages, scorer=scorer
+    )
     return Report(
         dossier_id=dossier_id,
         title=title,
         sections=sections,
+        passages=passages,
         ranked_sources=ranked_sources,
         writer=selected_writer.name,
     )
@@ -160,19 +88,27 @@ def create_report(
 
 def _bibliography(ranked_sources: Sequence[RankedCandidate]) -> str:
     if not ranked_sources:
-        return "Aucune référence bibliographique récupérée."
+        return EMPTY
     entries = []
     for item in ranked_sources:
         source = item.candidate.source
         authors = ", ".join(source.authors) if source.authors else "auteurs absents"
         title = source.title
         year = source.published or "année inconnue"
-        link = source.url or source.doi or source.patent_number or item.candidate.provider_identifier or "identifiant/URL absent"
+        link = (
+            source.url
+            or source.doi
+            or source.patent_number
+            or item.candidate.provider_identifier
+            or "identifiant/URL absent"
+        )
         entries.append(
             f"[{item.candidate.source_id}] {authors} ({year}). {title}. "
             f"{source.provider}. {link}"
         )
-    return "\n".join(f"{index}. {entry}" for index, entry in enumerate(entries, start=1))
+    return "\n".join(
+        f"{index}. {entry}" for index, entry in enumerate(entries, start=1)
+    )
 
 
 def render_markdown(report: Report) -> str:
@@ -184,31 +120,10 @@ def render_markdown(report: Report) -> str:
         f"Identifiant du dossier : `{report.dossier_id}`  ",
         f"Rédaction : `{report.writer}`",
         "",
-        "## Contexte",
-        "",
-        report.sections.contexte,
-        "",
-        "## État de l'art — candidats à vérifier",
-        "",
-        report.sections.etat_de_l_art,
-        "",
-        "## Verrous techniques",
-        "",
-        report.sections.verrous,
-        "",
-        "## Travaux réalisés",
-        "",
-        report.sections.travaux_realises,
-        "",
-        "## Incertitudes levées et points ouverts",
-        "",
-        report.sections.incertitudes_levees,
-        "",
-        "## Bibliographie",
-        "",
-        _bibliography(report.ranked_sources),
-        "",
     ]
+    for title, body in render_sections(report.sections, report.passages):
+        lines.extend([f"## {title}", "", body, ""])
+    lines.extend(["## Bibliographie", "", _bibliography(report.ranked_sources), ""])
     return "\n".join(lines)
 
 
@@ -228,14 +143,8 @@ def write_docx(report: Report, output_path: str | Path) -> Path:
     notice.add_run(report.disclaimer).bold = True
     document.add_paragraph(f"Dossier : {report.dossier_id}")
     document.add_paragraph(f"Rédaction : {report.writer}")
-    section_map = (
-        ("Contexte", report.sections.contexte),
-        ("État de l'art — candidats à vérifier", report.sections.etat_de_l_art),
-        ("Verrous techniques", report.sections.verrous),
-        ("Travaux réalisés", report.sections.travaux_realises),
-        ("Incertitudes levées et points ouverts", report.sections.incertitudes_levees),
-        ("Bibliographie", _bibliography(report.ranked_sources)),
-    )
+    section_map = render_sections(report.sections, report.passages)
+    section_map.append(("Bibliographie", _bibliography(report.ranked_sources)))
     for title, body in section_map:
         document.add_heading(title, level=1)
         for paragraph in body.split("\n"):

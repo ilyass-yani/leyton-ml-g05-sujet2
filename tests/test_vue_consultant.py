@@ -285,6 +285,7 @@ class ConsultantTest(unittest.TestCase):
             self.validate(dossier_id)
 
         page = self.page(dossier_id)
+        self.assertIn("Brouillon CIR 2025", page)
         self.assertIn("EP1234567A1", page)
         self.assertIn("2022-03-17", page)
         self.assertIn("Sources retenues, les plus proches du verrou en tête", page)

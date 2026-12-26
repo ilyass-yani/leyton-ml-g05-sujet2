@@ -317,8 +317,8 @@ class Phase2PipelineTests(unittest.TestCase):
         self.assertIn("[S1]", markdown)
         self.assertIn("fixture-record-1", markdown)
         self.assertIn("Brouillon généré automatiquement", markdown)
-        self.assertIn("Aucune incertitude levée n'est documentée", markdown)
-        self.assertIn("non présentés comme réalisés", markdown)
+        self.assertIn("à compléter par le consultant", markdown)
+        self.assertIn("Résumé scientifique", markdown)
         self.assertIn("Bibliographie", docx_text)
         self.assertEqual(tokenize("Vision industrielle — défauts"), ["vision", "industrielle", "défauts"])
         self.assertEqual(

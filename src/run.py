@@ -208,6 +208,8 @@ def run_pipeline(
         title=title,
         profile=profile,
         ranked_sources=ranked,
+        passages=[p for doc in ingestion.documents for p in doc.passages],
+        scorer=scorer or get_scorer("bm25"),
     )
     markdown_path = Path(output_markdown)
     if not markdown_path.is_absolute():

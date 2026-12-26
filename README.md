@@ -89,6 +89,12 @@ Les tests utilisent des fournisseurs simulés, sans réseau ni clé. La CI lance
 
 Le README racine décrit le projet et son lancement; [data/README.md](data/README.md) décrit spécifiquement les scénarios. Ils sont complémentaires, pas des doublons.
 
+## Brouillon CIR 2025
+
+Après validation du profil, la vue consultant affiche les extraits et leurs références.
+Les exports Markdown et Word suivent la [même trame](docs/trame_cir.md).
+Les cases sans preuve paginée du client ou sans source retenue restent à compléter.
+
 ## Limites Phase 2
 
 Le pipeline produit un brouillon reproductible et expose les sources candidates. La pertinence scientifique doit encore être évaluée humainement; BM25 n'est pas une preuve de pertinence. Le vérificateur de citations, l'évaluation ML, le rapport manuel de comparaison et le scellement d'un nouveau jeu de test sont prévus dans les phases suivantes.

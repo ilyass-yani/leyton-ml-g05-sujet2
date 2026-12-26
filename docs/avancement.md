@@ -24,7 +24,7 @@ E interface et coordination. Référents à choisir en réunion.
 | US-09 | Élargir la recherche quand elle donne trop peu | Should | C | En cours | 25/12 : critères et tâches validés ; boucle de relance dans le graphe sur `search/us-09-relance_coco` ; règle de pertinence provisoire en attendant US-10 ; relecture croisée à faire |
 | US-10 | Les sources les plus proches du verrou en tête | Must | B | En cours | 25/12 : critères validés ; score, passage et choix BM25 ou reranker sur `ml/us-10-reranker_coco` ; 26/12 : comparaison sur 60 requêtes de développement documentée ; reste le fine-tuning et la mesure finale, bloqués par EN-04 |
 | US-11 | Des corrections qui servent aux dossiers suivants | Should | B | En cours | 25/12 : critères et tâches validés ; enregistrement et export en paires d'entraînement sur `ml/us-11-corrections_coco` ; 26/12 : export vérifié sur données fictives, intégration des actions hors périmètre, réentraînement facultatif |
-| US-12 | Un brouillon qui suit la trame CIR | Must | D | À faire | |
+| US-12 | Un brouillon qui suit la trame CIR | Must | D | En cours | 26/12 : critères et tâches validés, trame CIR, gabarits et tests sur `ml/us-12-trame-cir_coco`, relecture à faire |
 | US-13 | Des points de différence proposés | Should | D | À faire | |
 | US-14 | Une alerte sur les extraits mal choisis | Could | B | À faire | |
 | US-15 | Voir les dossiers à relire | Should | E | À faire | |
@@ -68,3 +68,4 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 25/12 : US-11 validée puis En cours : chaque correction de source (dossier, copie de la source, retrait ou ajout, date) s'enregistre dans la base et s'exporte au format d'entraînement du reranker (`src/training/export_corrections.py`, `docs/reranker.md`) ; aucun écran ne l'appelle encore, les boutons retirer et ajouter relèvent de US-17 ; réentraînement non fait, faute de corrections et de jeu scellé (EN-04) ; relecture par un autre membre à faire.
 - 26/12 : US-10 en cours. Résultats du modèle de base retrouvés dans le journal de comparaison et consignés dans `docs/reranker.md`. Sur 60 requêtes de développement, BGE gagne 13,3 points de Recall@10 et 10,1 points de nDCG@10 par rapport à BM25.
 - 26/12 : US-11 en cours. Vérification hors ligne du stockage et de l’export des corrections fictives. Relecture croisée à faire.
+- 26/12 : US-12 validée puis en cours. Fiche descriptive du guide CIR 2025, neuf gabarits Jinja2, citations paginées et sélection BM25 puis BGE en option. Brouillon visible après classement et exportable par la CLI. Comparaison au modèle Leyton et relecture croisée à faire.
