@@ -191,17 +191,26 @@ def show_draft(request: Request, dossier_id: str, phrase: str | None = None) -> 
     draft = search.draft if search.complete else None
     sentences = {s.sentence_id: s for section in draft or [] for cell in section.cells for s in cell.sentences}
     sentence = sentences.get(phrase)
-    if phrase is not None and (sentence is None or sentence.passage is None):
-        raise HTTPException(status_code=404, detail="Source introuvable.")
+    error = None
+    if not draft:
+        error = "Ce dossier n'a pas de brouillon : il est créé une fois le profil validé et la recherche terminée."
+    elif phrase is not None and sentence is None:
+        error = "Phrase introuvable : le brouillon a changé depuis l'ouverture de cette page."
+    elif sentence and sentence.passage is None:
+        error = (
+            f"Source introuvable : le passage {sentence.passage_id} n'existe pas ou ne contient pas cette phrase. "
+            "Ne l'utilisez pas sans la vérifier dans le document."
+        )
     context = {
         "dossier": dossier,
         "draft": draft,
         "empty": EMPTY,
+        "error": error,
         "sentence": sentence,
         # None pour une phrase d'un document client.
         "source": next((s for s in search.sources if sentence and s.source_id == sentence.source_id), None),
     }
-    return templates.TemplateResponse(request, "brouillon.html", context, status_code=200 if draft else 404)
+    return templates.TemplateResponse(request, "brouillon.html", context, status_code=404 if error else 200)
 
 
 @app.post("/consultant/{dossier_id}/analyse")
