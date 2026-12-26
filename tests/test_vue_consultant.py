@@ -1,4 +1,5 @@
 import html
+import re
 import shutil
 import sqlite3
 import tempfile
@@ -60,8 +61,8 @@ class ConsultantTest(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         return dossier_id
 
-    def page(self, dossier_id: str) -> str:
-        response = self.client.get(f"/consultant/{dossier_id}")
+    def page(self, dossier_id: str, path: str = "") -> str:
+        response = self.client.get(f"/consultant/{dossier_id}{path}")
         self.assertEqual(response.status_code, 200)
         return html.unescape(response.text)
 
@@ -377,7 +378,8 @@ class ConsultantTest(unittest.TestCase):
         self.assertIn("<td>Brouillon prêt à relire</td>", self.listed("Alpha Fictif"))
         self.assertIn("<td>Profil à vérifier</td>", self.listed("Beta Fictif"))
         for dossier_id in (draft, "0" * 32):
-            self.assertEqual(self.client.get(f"/consultant/{dossier_id}").status_code, 404)
+            for page in ("", "/brouillon"):
+                self.assertEqual(self.client.get(f"/consultant/{dossier_id}{page}").status_code, 404)
             for action in ("analyse", "profil", "profil/rouvrir"):
                 self.assertEqual(self.client.post(f"/consultant/{dossier_id}/{action}").status_code, 404)
 
@@ -436,8 +438,10 @@ class ConsultantTest(unittest.TestCase):
     def test_list_opens_the_draft_when_it_exists(self) -> None:
         dossier_id = self.send()
         self.validate(dossier_id)
-        self.assertIn(f'href="/consultant/{dossier_id}#draft-heading"', self.listed("Entreprise Fictive"))
-        self.assertIn('<h2 id="draft-heading">Brouillon CIR 2025</h2>', self.page(dossier_id))
+        draft_link = f'href="/consultant/{dossier_id}/brouillon"'
+        self.assertIn(draft_link, self.listed("Entreprise Fictive"))
+        self.assertIn(draft_link, self.page(dossier_id))
+        self.assertIn("<h1>Brouillon CIR 2025 : Entreprise Fictive</h1>", self.page(dossier_id, "/brouillon"))
 
     def test_list_opens_the_profile_when_there_is_no_draft(self) -> None:
         dossier_id = self.send()
@@ -446,6 +450,23 @@ class ConsultantTest(unittest.TestCase):
         self.validate(dossier_id)
         self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
         self.assertIn(profile_link, self.listed("Entreprise Fictive"))
+
+    def test_draft_page_shows_the_sections_and_the_empty_cells(self) -> None:
+        dossier_id = self.send()
+        self.validate(dossier_id)
+        page = self.page(dossier_id, "/brouillon")
+        self.assertRegex(page, r"<h2>1\. Contexte général</h2>\s+<h3>Situation initiale</h3>\s+<p>à compléter par le consultant</p>")
+        self.assertRegex(page, rf"<h3>Difficultés identifiées</h3>\s+<p>{re.escape(LOCK)}</p>")
+
+    def test_draft_page_says_when_there_is_no_draft(self) -> None:
+        dossier_id = self.send()
+        for step in ("profil à vérifier", "profil rouvert"):
+            with self.subTest(step):
+                response = self.client.get(f"/consultant/{dossier_id}/brouillon")
+                self.assertEqual(response.status_code, 404)
+                self.assertIn("Ce dossier n'a pas de brouillon", html.unescape(response.text))
+            self.validate(dossier_id)
+            self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
 
     def test_list_reports_search_errors_and_missing_sources(self) -> None:
         def provider(name: str, works: bool) -> Mock:

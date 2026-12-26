@@ -15,6 +15,7 @@ from fastapi.templating import Jinja2Templates
 from src import graph
 from src.app import dossiers
 from src.app.profil import DATE_FORMAT, correct_profile
+from src.generation.cir import EMPTY
 from src.models import ProjectProfile
 
 app = FastAPI(title="Rapports techniques justificatifs CIR/CII")
@@ -180,6 +181,15 @@ def show_profile(request: Request, dossier_id: str) -> HTMLResponse:
         validated,
         search=graph.read_search_results(database, dossier_id),
     )
+
+
+@app.get("/consultant/{dossier_id}/brouillon", response_class=HTMLResponse)
+def show_draft(request: Request, dossier_id: str) -> HTMLResponse:
+    dossier = _sent_dossier_or_404(dossier_id)
+    search = graph.read_search_results(dossiers.database_path(app.state.dossiers_root), dossier_id)
+    draft = search.draft if search.complete else None
+    context = {"dossier": dossier, "draft": draft, "empty": EMPTY}
+    return templates.TemplateResponse(request, "brouillon.html", context, status_code=200 if draft else 404)
 
 
 @app.post("/consultant/{dossier_id}/analyse")
