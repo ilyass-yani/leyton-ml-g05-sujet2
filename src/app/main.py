@@ -184,11 +184,23 @@ def show_profile(request: Request, dossier_id: str) -> HTMLResponse:
 
 
 @app.get("/consultant/{dossier_id}/brouillon", response_class=HTMLResponse)
-def show_draft(request: Request, dossier_id: str) -> HTMLResponse:
+def show_draft(request: Request, dossier_id: str, phrase: str | None = None) -> HTMLResponse:
+    """Brouillon à gauche ; à droite, la source de `phrase` (identifiant d'une phrase du brouillon)."""
     dossier = _sent_dossier_or_404(dossier_id)
     search = graph.read_search_results(dossiers.database_path(app.state.dossiers_root), dossier_id)
     draft = search.draft if search.complete else None
-    context = {"dossier": dossier, "draft": draft, "empty": EMPTY}
+    sentences = {s.sentence_id: s for section in draft or [] for cell in section.cells for s in cell.sentences}
+    sentence = sentences.get(phrase)
+    if phrase is not None and (sentence is None or sentence.passage is None):
+        raise HTTPException(status_code=404, detail="Source introuvable.")
+    context = {
+        "dossier": dossier,
+        "draft": draft,
+        "empty": EMPTY,
+        "sentence": sentence,
+        # None pour une phrase d'un document client.
+        "source": next((s for s in search.sources if sentence and s.source_id == sentence.source_id), None),
+    }
     return templates.TemplateResponse(request, "brouillon.html", context, status_code=200 if draft else 404)
 
 

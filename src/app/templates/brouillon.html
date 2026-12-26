@@ -2,23 +2,45 @@
 
 {% block title %}Brouillon : {{ dossier.client }}{% endblock %}
 
+{% block head %}
+<style>
+  /* Rapport et source côte à côte ; l'un sous l'autre sur un petit écran. */
+  @media (min-width: 60rem) {
+    #relecture { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    #source { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; }
+  }
+</style>
+{% endblock %}
+
 {% block content %}
 <p><a href="/consultant">Tous les dossiers</a></p>
 <p><a href="/consultant/{{ dossier.id }}">Profil et sources de ce dossier</a></p>
 <h1>Brouillon CIR 2025 : {{ dossier.client }}</h1>
 {% if draft %}
-<p>Extraits à vérifier par le consultant.</p>
-{% for section in draft %}
-<h2>{{ section.title }}</h2>
-{% for cell in section.cells %}
-<h3>{{ cell.label }}</h3>
-{% for sentence in cell.sentences %}
-<p>{{ sentence.text }}</p>
-{% else %}
-<p>{{ empty }}</p>
-{% endfor %}
-{% endfor %}
-{% endfor %}
+<p>Extraits à vérifier par le consultant. Choisissez une phrase pour voir d'où elle vient.</p>
+<div id="relecture">
+  <div>
+    {% for section in draft %}
+    <h2>{{ section.title }}</h2>
+    {% for cell in section.cells %}
+    <h3>{{ cell.label }}</h3>
+    {% for sentence in cell.sentences %}
+    <p><a id="{{ sentence.sentence_id }}" href="/consultant/{{ dossier.id }}/brouillon?phrase={{ sentence.sentence_id }}">{{ sentence.text }}</a></p>
+    {% else %}
+    <p>{{ empty }}</p>
+    {% endfor %}
+    {% endfor %}
+    {% endfor %}
+  </div>
+  <section id="source" aria-labelledby="source-heading">
+    <h2 id="source-heading">Source de la phrase</h2>
+    {% if sentence %}
+    {% include "_source.html" %}
+    {% else %}
+    <p>Aucune phrase choisie.</p>
+    {% endif %}
+  </section>
+</div>
 {% else %}
 <p role="alert">Ce dossier n'a pas de brouillon : il est créé une fois le profil validé et la recherche terminée.</p>
 {% endif %}
