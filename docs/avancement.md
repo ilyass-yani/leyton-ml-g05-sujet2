@@ -27,7 +27,7 @@ E interface et coordination. Référents à choisir en réunion.
 | US-12 | Un brouillon qui suit la trame CIR | Must | D | En cours | 26/12 : critères et tâches validés, trame CIR, gabarits et tests sur `ml/us-12-trame-cir_coco`, relecture à faire |
 | US-13 | Des points de différence proposés | Should | D | À faire | |
 | US-14 | Une alerte sur les extraits mal choisis | Could | B | À faire | |
-| US-15 | Voir les dossiers à relire | Should | E | À faire | |
+| US-15 | Voir les dossiers à relire | Should | E | Validée | 26/12 : critères et tâches validés par OY |
 | US-16 | Remonter d'une phrase à sa source | Must | D | À faire | |
 | US-17 | Retirer ou ajouter une source | Must | B | À faire | |
 | US-18 | Modifier puis valider le rapport | Must | E | À faire | |
@@ -69,3 +69,4 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 26/12 : US-10 en cours. Résultats du modèle de base retrouvés dans le journal de comparaison et consignés dans `docs/reranker.md`. Sur 60 requêtes de développement, BGE gagne 13,3 points de Recall@10 et 10,1 points de nDCG@10 par rapport à BM25.
 - 26/12 : US-11 en cours. Vérification hors ligne du stockage et de l’export des corrections fictives. Relecture croisée à faire.
 - 26/12 : US-12 validée puis en cours. Fiche descriptive du guide CIR 2025, neuf gabarits Jinja2, citations paginées et sélection BM25 puis BGE en option. Brouillon visible après classement et exportable par la CLI. Comparaison au modèle Leyton et relecture croisée à faire.
+- 26/12 : US-15 validée par OY, critères précisés dans `issues.tex` : date d'envoi au lieu de la date de dépôt (qui n'est pas enregistrée), clic vers le brouillon s'il existe, sinon vers le profil, erreurs de recherche signalées.

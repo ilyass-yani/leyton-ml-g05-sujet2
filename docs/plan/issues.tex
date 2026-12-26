@@ -391,12 +391,14 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
   {savoir lesquels sont prêts à relire}
 \criteres
 \begin{itemize}
-  \item chaque dossier affiche le client, la date de dépôt et l'étape en cours ;
-  \item un clic ouvre le rapport du dossier.
+  \item chaque dossier affiche le client, la date d'envoi et l'étape en cours ;
+  \item un clic ouvre le brouillon du dossier s'il existe, sinon son profil ;
+  \item une erreur pendant la recherche est signalée.
 \end{itemize}
 \taches
 \begin{itemize}
-  \item page liste des dossiers dans la vue consultant.
+  \item compléter la liste des dossiers de la vue consultant : états de la recherche et du
+        brouillon, lien vers le brouillon, un test par état.
 \end{itemize}
 \necessite{US-01}
 
