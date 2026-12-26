@@ -121,16 +121,8 @@
 
 {% if search and search.complete %}
 {% if search.draft %}
-<section aria-labelledby="draft-heading">
-  <h2 id="draft-heading">Brouillon CIR 2025</h2>
-  <p>Extraits à vérifier avant validation par le consultant.</p>
-  {% for title, body in search.draft %}
-  <details>
-    <summary>{{ title }}</summary>
-    <p style="white-space: pre-line">{{ body }}</p>
-  </details>
-  {% endfor %}
-</section>
+<h2>Brouillon CIR 2025</h2>
+<p><a href="/consultant/{{ dossier.id }}/brouillon">Relire le brouillon</a></p>
 {% endif %}
 <section aria-labelledby="sources-heading">
   <h2 id="sources-heading">Résultats de recherche</h2>

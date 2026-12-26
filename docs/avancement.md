@@ -28,7 +28,7 @@ E interface et coordination. Référents à choisir en réunion.
 | US-13 | Des points de différence proposés | Should | D | À faire | |
 | US-14 | Une alerte sur les extraits mal choisis | Could | B | À faire | |
 | US-15 | Voir les dossiers à relire | Should | E | En cours | 26/12 : critères et tâches validés par OY ; états de la recherche et du brouillon, lien vers le brouillon et remarques (PR #93, fusionnée) ; critères à vérifier devant un autre membre |
-| US-16 | Remonter d'une phrase à sa source | Must | D | À faire | |
+| US-16 | Remonter d'une phrase à sa source | Must | D | En cours | 26/12 : critères et tâches validés par OY ; brouillon sur sa propre page, source de chaque phrase à côté, structure unique pour l'écran et les exports sur `ui/us-16-phrase-source_OY` ; relecture croisée à faire |
 | US-17 | Retirer ou ajouter une source | Must | B | À faire | |
 | US-18 | Modifier puis valider le rapport | Must | E | À faire | |
 | US-19 | Retrouver les versions précédentes | Should | E | À faire | |
@@ -72,3 +72,5 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 26/12 : US-15 validée par OY, critères précisés dans `issues.tex` : date d'envoi au lieu de la date de dépôt (qui n'est pas enregistrée), clic vers le brouillon s'il existe, sinon vers le profil, erreurs de recherche signalées.
 - 26/12 : US-15 en cours : la liste du consultant distingue « Recherche non terminée » et « Brouillon prêt à relire », ouvre directement le brouillon s'il existe et signale les erreurs de recherche ou l'absence de source ; une recherche plantée s'affiche comme une recherche en cours, il faut rouvrir puis revalider le profil ; « rapport validé » viendra avec US-18 ; 162 tests et Ruff passent, lien testé dans Edge ; reste la relecture par un autre membre.
 - 26/12 : US-15, test instable corrigé : `test_list_shows_a_running_search` lisait parfois la liste avant que LangGraph ait enregistré l'état en arrière-plan ; il attend maintenant cet enregistrement (5 secondes au plus). L'application ne change pas.
+- 26/12 : US-16 validée par OY, critères précisés dans `issues.tex` : page (PDF) ou section (Word), phrase surlignée dans son passage, numéro et lien des brevets, usage au clavier, message clair si la source est introuvable.
+- 26/12 : US-16 en cours : une seule structure (rubrique, case, phrases avec leur passage) alimente la page web, le Markdown et le Word, sans changer les gabarits de la trame ni l'état LangGraph ; nouvelle page du brouillon, rapport à gauche et source à droite (document client, publication ou brevet), utilisable au clavier et sans JavaScript ; une source introuvable est signalée ; exports de D1, D2 et D3 identiques avant et après ; 178 tests et Ruff passent, parcours testé dans Edge ; les Word du client restent sans citation tant qu'US-12 exige une page ; reste la relecture par un autre membre.

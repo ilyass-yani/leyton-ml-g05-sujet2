@@ -407,17 +407,24 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
   {vérifier qu'aucune référence n'est inventée avant de valider le dossier}
 \criteres
 \begin{itemize}
-  \item une phrase tirée d'un document client affiche le document et la page ;
+  \item une phrase tirée d'un document client affiche le document, la page (PDF) ou la section
+        (Word), et le passage où la phrase est surlignée ;
   \item une phrase tirée d'une publication affiche les auteurs, l'année, le DOI et le passage
         exact ;
-  \item le rapport et les sources sont affichés côte à côte.
+  \item une phrase tirée d'un brevet affiche son numéro et son lien Espacenet ;
+  \item le rapport et les sources sont affichés côte à côte, et utilisables au clavier ;
+  \item une source introuvable est signalée par un message clair.
 \end{itemize}
 \taches
 \begin{itemize}
   \item garder avec chaque phrase du rapport sa source, son passage et ses positions dans le
         texte (\texttt{ReportSentence} et \texttt{Passage} d'EN-10) ;
+  \item une seule structure du brouillon (rubrique, case, phrases avec leur passage) pour la
+        page web, le Markdown et le Word ;
   \item vue consultant : rapport et sources côte à côte, clic sur une phrase $\rightarrow$ sa
-        source.
+        source ;
+  \item tests : chaque phrase affichée mène à un passage existant qui contient ce texte exact ;
+        les exports gardent le même contenu.
 \end{itemize}
 \necessite{US-12, US-15}
 

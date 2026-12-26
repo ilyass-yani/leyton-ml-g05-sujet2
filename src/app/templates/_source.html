@@ -1,0 +1,40 @@
+{# Origine de `sentence` : un document client, ou `source` (publication ou brevet). #}
+{% set passage = sentence.passage %}
+{% set before, exact, after = passage.text.partition(sentence.text) %}
+{% if passage.origin == "document" %}
+<h3>Document du client</h3>
+<p>
+  {{ passage.source_id.removeprefix(dossier.id ~ "-") }}
+  {%- if passage.page %}, page {{ passage.page }}{% endif %}
+  {%- if passage.section %}, section « {{ passage.section }} »{% endif %}
+</p>
+{% else %}
+{% set link = source.url if source.url and source.url.startswith(("https://", "http://")) %}
+<h3>{{ "Brevet" if source.patent_number else "Publication" }}</h3>
+<p>{{ source.title }}</p>
+<dl>
+  {% if source.patent_number %}
+  <dt>Numéro</dt>
+  <dd>{{ source.patent_number }}</dd>
+  {% else %}
+  <dt>Auteurs</dt>
+  <dd>{{ source.authors | join(", ") or "non indiqués" }}</dd>
+  {% endif %}
+  <dt>Année</dt>
+  <dd>{{ source.published[:4] if source.published else "non indiquée" }}</dd>
+  {% if not source.patent_number %}
+  <dt>DOI</dt>
+  <dd>
+    {%- if source.doi -%}
+    <a href="https://doi.org/{{ source.doi | urlencode }}" rel="noopener noreferrer" target="_blank">{{ source.doi }}</a>
+    {%- else %}non indiqué{% endif -%}
+  </dd>
+  {% endif %}
+  {% if link %}
+  <dt>Lien</dt>
+  <dd><a href="{{ link }}" rel="noopener noreferrer" target="_blank">{{ "Voir sur Espacenet" if source.patent_number else "Voir la notice" }}</a></dd>
+  {% endif %}
+</dl>
+{% endif %}
+<h3>Passage exact{{ " (" ~ passage.section ~ ")" if passage.origin == "source" }}</h3>
+<blockquote style="white-space: pre-line">{{ before }}<mark>{{ exact }}</mark>{{ after }}</blockquote>

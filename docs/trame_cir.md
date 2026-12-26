@@ -35,7 +35,9 @@ les rubriques annuelles. Le profil ne permet pas de déduire l’année d’un e
   En mode BGE, le modèle US-10 départage les trois premiers. Le premier passage est cité.
 - Chaque phrase de fond est un `ReportSentence` avec `source_id` et `passage_id`.
   Les libellés, métadonnées, avertissements et références bibliographiques sont séparés des extraits.
-- Une case sans preuve est une liste vide. Seul le gabarit affiche exactement « à compléter par le consultant ».
+- Une case sans preuve est une liste vide. Seul l’affichage écrit exactement « à compléter par le consultant ».
   Aucune phrase de remplacement ne figure dans les données.
 - La validation du profil lance la recherche puis produit le brouillon dans la vue consultant.
   Rouvrir le profil efface le brouillon. La CLI utilise les mêmes gabarits pour Markdown et Word.
+- La page web, le Markdown et le Word lisent la même structure, construite par `build_draft` à partir des
+  gabarits : rubrique, case, phrases avec leur passage (US-16).

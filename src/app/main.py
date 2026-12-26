@@ -15,6 +15,7 @@ from fastapi.templating import Jinja2Templates
 from src import graph
 from src.app import dossiers
 from src.app.profil import DATE_FORMAT, correct_profile
+from src.generation.cir import EMPTY
 from src.models import ProjectProfile
 
 app = FastAPI(title="Rapports techniques justificatifs CIR/CII")
@@ -180,6 +181,36 @@ def show_profile(request: Request, dossier_id: str) -> HTMLResponse:
         validated,
         search=graph.read_search_results(database, dossier_id),
     )
+
+
+@app.get("/consultant/{dossier_id}/brouillon", response_class=HTMLResponse)
+def show_draft(request: Request, dossier_id: str, phrase: str | None = None) -> HTMLResponse:
+    """Brouillon à gauche ; à droite, la source de `phrase` (identifiant d'une phrase du brouillon)."""
+    dossier = _sent_dossier_or_404(dossier_id)
+    search = graph.read_search_results(dossiers.database_path(app.state.dossiers_root), dossier_id)
+    draft = search.draft if search.complete else None
+    sentences = {s.sentence_id: s for section in draft or [] for cell in section.cells for s in cell.sentences}
+    sentence = sentences.get(phrase)
+    error = None
+    if not draft:
+        error = "Ce dossier n'a pas de brouillon : il est créé une fois le profil validé et la recherche terminée."
+    elif phrase is not None and sentence is None:
+        error = "Phrase introuvable : le brouillon a changé depuis l'ouverture de cette page."
+    elif sentence and sentence.passage is None:
+        error = (
+            f"Source introuvable : le passage {sentence.passage_id} n'existe pas ou ne contient pas cette phrase. "
+            "Ne l'utilisez pas sans la vérifier dans le document."
+        )
+    context = {
+        "dossier": dossier,
+        "draft": draft,
+        "empty": EMPTY,
+        "error": error,
+        "sentence": sentence,
+        # None pour une phrase d'un document client.
+        "source": next((s for s in search.sources if sentence and s.source_id == sentence.source_id), None),
+    }
+    return templates.TemplateResponse(request, "brouillon.html", context, status_code=404 if error else 200)
 
 
 @app.post("/consultant/{dossier_id}/analyse")

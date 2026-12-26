@@ -1,10 +1,12 @@
 import html
+import re
 import shutil
 import sqlite3
 import tempfile
 import time
 import unittest
-from contextlib import closing
+from collections.abc import Iterator
+from contextlib import closing, contextmanager
 from datetime import date, timedelta
 from pathlib import Path
 from unittest.mock import Mock, patch
@@ -15,8 +17,11 @@ from sample_files import docx_bytes, pdf_bytes
 from src import graph
 from src.app import dossiers
 from src.app.main import app
+from src.generation.cir import DraftCell, DraftSection, DraftSentence
+from src.models import Passage, Source
 from src.search.collection import CollectionResult
 from src.search.providers import SearchError, SearchResult
+from src.search.rerank import source_passages
 
 LOCK = "Le bruit masque le signal utile."
 PDF = pdf_bytes(
@@ -60,8 +65,8 @@ class ConsultantTest(unittest.TestCase):
         self.assertEqual(response.status_code, 303)
         return dossier_id
 
-    def page(self, dossier_id: str) -> str:
-        response = self.client.get(f"/consultant/{dossier_id}")
+    def page(self, dossier_id: str, path: str = "") -> str:
+        response = self.client.get(f"/consultant/{dossier_id}{path}")
         self.assertEqual(response.status_code, 200)
         return html.unescape(response.text)
 
@@ -377,7 +382,8 @@ class ConsultantTest(unittest.TestCase):
         self.assertIn("<td>Brouillon prêt à relire</td>", self.listed("Alpha Fictif"))
         self.assertIn("<td>Profil à vérifier</td>", self.listed("Beta Fictif"))
         for dossier_id in (draft, "0" * 32):
-            self.assertEqual(self.client.get(f"/consultant/{dossier_id}").status_code, 404)
+            for page in ("", "/brouillon"):
+                self.assertEqual(self.client.get(f"/consultant/{dossier_id}{page}").status_code, 404)
             for action in ("analyse", "profil", "profil/rouvrir"):
                 self.assertEqual(self.client.post(f"/consultant/{dossier_id}/{action}").status_code, 404)
 
@@ -436,8 +442,10 @@ class ConsultantTest(unittest.TestCase):
     def test_list_opens_the_draft_when_it_exists(self) -> None:
         dossier_id = self.send()
         self.validate(dossier_id)
-        self.assertIn(f'href="/consultant/{dossier_id}#draft-heading"', self.listed("Entreprise Fictive"))
-        self.assertIn('<h2 id="draft-heading">Brouillon CIR 2025</h2>', self.page(dossier_id))
+        draft_link = f'href="/consultant/{dossier_id}/brouillon"'
+        self.assertIn(draft_link, self.listed("Entreprise Fictive"))
+        self.assertIn(draft_link, self.page(dossier_id))
+        self.assertIn("<h1>Brouillon CIR 2025 : Entreprise Fictive</h1>", self.page(dossier_id, "/brouillon"))
 
     def test_list_opens_the_profile_when_there_is_no_draft(self) -> None:
         dossier_id = self.send()
@@ -446,6 +454,187 @@ class ConsultantTest(unittest.TestCase):
         self.validate(dossier_id)
         self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
         self.assertIn(profile_link, self.listed("Entreprise Fictive"))
+
+    def test_draft_page_shows_the_sections_and_the_empty_cells(self) -> None:
+        dossier_id = self.send()
+        self.validate(dossier_id)
+        page = self.page(dossier_id, "/brouillon")
+        self.assertRegex(page, r"<h2>1\. Contexte général</h2>\s+<h3>Situation initiale</h3>\s+<p>à compléter par le consultant</p>")
+        self.assertRegex(page, rf"<h3>Difficultés identifiées</h3>\s+<p><a [^>]+>{re.escape(LOCK)}</a></p>")
+        self.assertIn("Aucune phrase choisie.", page)
+
+    def sent_with_sources(self) -> str:
+        """Dossier avec un brouillon qui cite le client, une publication et un brevet."""
+        self.search_patcher.stop()
+        publication = SearchResult(
+            provider="openalex",
+            title="Crack detection: fissures",
+            abstract="Crack detection was tested. Fissures were found in 12 % of the parts.",
+            authors=("A. Exemple", "B. Modèle"),
+            year=2021,
+            identifier="10.1234/example",
+            url="https://example.org/notice",
+        )
+        patent = SearchResult(
+            provider="epo_ops",
+            title="Procédé de contrôle",
+            abstract=None,
+            authors=(),
+            year=2022,
+            identifier="EP1234567A1",
+            url="https://worldwide.espacenet.com/patent/search?q=pn%3DEP1234567A1",
+            published="2022-03-17",
+        )
+        providers = [Mock(search=Mock(return_value=[found])) for found in (publication, patent)]
+        providers[0].name, providers[1].name = "openalex", "epo_ops"
+        crossref = Mock()
+        crossref.lookup_doi.return_value = publication
+        with (
+            patch("src.graph._research_providers", return_value=providers),
+            patch("src.graph.CrossrefProvider", return_value=crossref),
+        ):
+            dossier_id = self.send()
+            self.validate(dossier_id)
+        return dossier_id
+
+    def sentence_links(self, dossier_id: str) -> list[tuple[str, str]]:
+        """(lien, texte) de chaque phrase du brouillon."""
+        pattern = rf'<a [^>]*href="(/consultant/{dossier_id}/brouillon\?phrase=[^"]+)"[^>]*>([^<]+)</a>'
+        return re.findall(pattern, self.page(dossier_id, "/brouillon"))
+
+    def source_panel(self, dossier_id: str, text: str) -> str:
+        """Panneau affiché après un clic sur la phrase."""
+        link = next(link for link, sentence in self.sentence_links(dossier_id) if sentence == text)
+        page = html.unescape(self.client.get(link).text)
+        return page[page.index('<section id="source"') :]
+
+    def test_every_sentence_opens_its_passage_with_the_sentence_highlighted(self) -> None:
+        dossier_id = self.sent_with_sources()
+        links = self.sentence_links(dossier_id)
+        # Résumé (3), objectif, 2 sources dans l'état de l'art, verrou.
+        self.assertEqual(len(links), 7)
+        for link, text in links:
+            with self.subTest(link):
+                self.assertIn(f"<mark>{text}</mark>", html.unescape(self.client.get(link).text))
+
+    def test_client_sentence_shows_its_document_and_page(self) -> None:
+        panel = self.source_panel(self.sent_with_sources(), LOCK)
+        self.assertRegex(panel, r"<h3>Document du client</h3>\s+<p>\s+spec\.pdf, page 2, section « Verrous »\s+</p>")
+
+    @contextmanager
+    def simulated_draft(self, text: str, passage: Passage | None, source_id: str, **changes) -> Iterator[str]:
+        """Dossier dont le brouillon contient une seule phrase, « test-1 »."""
+        dossier_id = self.send()
+        self.validate(dossier_id)
+        search = graph.read_search_results(dossiers.database_path(self.root), dossier_id)
+        draft = [DraftSection("Rubrique", [DraftCell("Case", [DraftSentence("test-1", text, source_id, "p1", passage)])])]
+        with patch("src.graph.read_search_results", return_value=search._replace(draft=draft, **changes)):
+            yield dossier_id
+
+    def test_client_sentence_from_a_word_document_shows_its_section(self) -> None:
+        # Le brouillon ne cite pas encore les Word (US-12) : la phrase est simulée.
+        passage = Passage(
+            passage_id="p1", origin="document", source_id="note.docx", section="Verrous", offset=0, text=f"Avant. {LOCK}"
+        )
+        with self.simulated_draft(LOCK, passage, "note.docx") as dossier_id:
+            panel = self.source_panel(dossier_id, LOCK)
+        self.assertRegex(panel, r"<p>\s+note\.docx, section « Verrous »\s+</p>")
+        self.assertIn(f">Avant. <mark>{LOCK}</mark></blockquote>", panel)
+
+    def test_unknown_sentence_gives_a_clear_error_next_to_the_draft(self) -> None:
+        dossier_id = self.send()
+        self.validate(dossier_id)
+        for phrase in ("verrou-verrous-99", "", "<script>alert(1)</script>"):
+            with self.subTest(phrase):
+                response = self.client.get(f"/consultant/{dossier_id}/brouillon", params={"phrase": phrase})
+                self.assertEqual(response.status_code, 404)
+                self.assertIn('<p role="alert">Phrase introuvable', response.text)
+                self.assertIn(LOCK, response.text)
+                self.assertNotIn("<script>alert", response.text)
+
+    def test_sentence_without_its_passage_is_never_shown_as_sourced(self) -> None:
+        with self.simulated_draft(LOCK, None, "X") as dossier_id:
+            self.assertIn("</a> <strong>Source introuvable</strong>", self.page(dossier_id, "/brouillon"))
+            response = self.client.get(f"/consultant/{dossier_id}/brouillon?phrase=test-1")
+        self.assertEqual(response.status_code, 404)
+        self.assertIn('<p role="alert">Source introuvable : le passage p1', response.text)
+        self.assertNotIn("<mark>", response.text)
+
+    def test_source_can_be_read_with_the_keyboard(self) -> None:
+        dossier_id = self.sent_with_sources()
+        self.assertNotIn("autofocus", self.page(dossier_id, "/brouillon"))
+        for link, _ in self.sentence_links(dossier_id):
+            page = self.client.get(link).text
+            self.assertIn('<h2 id="source-heading" tabindex="-1" autofocus>', page)
+            sentence_id = link.partition("?phrase=")[2]
+            self.assertIn(f'<a href="#{sentence_id}">Revenir à la phrase</a>', page)
+            self.assertEqual(page.count(f'<a id="{sentence_id}" '), 1)
+
+    def test_draft_and_source_texts_cannot_inject_html(self) -> None:
+        attack = '"><script>alert(1)</script>'
+        source = Source(
+            source_id="S1",
+            provider="hal",
+            title=attack,
+            authors=[attack],
+            abstract=attack,
+            doi=f"10.1234/{attack}",
+            url="javascript:alert(1)",
+        )
+        patent = source.model_copy(update={"patent_number": attack, "url": f"https://example.org/{attack}"})
+        document = Passage(
+            passage_id="p1", origin="document", source_id=attack, page=1, section=attack, offset=0, text=attack
+        )
+        for passage, sources in (
+            (document, []),
+            (source_passages(source)[0], [source]),
+            (source_passages(source)[0], [patent]),
+        ):
+            with (
+                self.subTest(sources),
+                self.simulated_draft(attack, passage, passage.source_id, sources=sources) as dossier_id,
+            ):
+                response = self.client.get(f"/consultant/{dossier_id}/brouillon?phrase=test-1")
+                self.assertEqual(response.status_code, 200)
+                self.assertIn(f"<mark>{html.escape(attack).replace('&quot;', '&#34;')}</mark>", response.text)
+                self.assertNotIn("<script>alert", response.text)
+                self.assertNotIn("javascript:", response.text)
+
+    def test_publication_sentence_shows_authors_year_doi_and_exact_passage(self) -> None:
+        dossier_id = self.sent_with_sources()
+        text = next(text for _, text in self.sentence_links(dossier_id) if "Fissures" in text or "Crack" in text)
+        panel = self.source_panel(dossier_id, text)
+        for expected in (
+            "<h3>Publication</h3>",
+            "<dd>A. Exemple, B. Modèle</dd>",
+            "<dd>2021</dd>",
+            '<a href="https://doi.org/10.1234/example"',
+            "<h3>Passage exact (résumé)</h3>",
+        ):
+            self.assertIn(expected, panel)
+
+    def test_patent_sentence_shows_its_number_and_link(self) -> None:
+        panel = self.source_panel(self.sent_with_sources(), "Procédé de contrôle")
+        for expected in (
+            "<h3>Brevet</h3>",
+            "<dd>EP1234567A1</dd>",
+            '<a href="https://worldwide.espacenet.com/patent/search?q=pn%3DEP1234567A1"',
+            "<h3>Passage exact (titre)</h3>",
+        ):
+            self.assertIn(expected, panel)
+        self.assertNotIn("DOI", panel)
+
+    def test_draft_page_says_when_there_is_no_draft(self) -> None:
+        dossier_id = self.send()
+        for step in ("profil à vérifier", "profil rouvert"):
+            with self.subTest(step):
+                # Avec `?phrase=` : page restée ouverte pendant que le profil est rouvert.
+                for query in ("", "?phrase=verrou-verrous-1"):
+                    response = self.client.get(f"/consultant/{dossier_id}/brouillon{query}")
+                    self.assertEqual(response.status_code, 404)
+                    self.assertIn("Ce dossier n'a pas de brouillon", html.unescape(response.text))
+            self.validate(dossier_id)
+            self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
 
     def test_list_reports_search_errors_and_missing_sources(self) -> None:
         def provider(name: str, works: bool) -> Mock:

@@ -2,6 +2,7 @@
 
 import re
 from collections.abc import Sequence
+from dataclasses import dataclass
 from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
@@ -25,6 +26,28 @@ SECTIONS = {
     "personnel": "Ressources humaines par année",
     "partenaires": "Travaux externalisés et partenariats par année",
 }
+
+
+@dataclass(frozen=True)
+class DraftSentence:
+    sentence_id: str  # unique dans le brouillon : rubrique-case-numéro
+    text: str
+    source_id: str
+    passage_id: str
+    # Donne la page ou la section, et la position. None : introuvable, ou ne contient pas ce texte.
+    passage: Passage | None
+
+
+@dataclass(frozen=True)
+class DraftCell:
+    label: str
+    sentences: list[DraftSentence]  # vide : à compléter par le consultant
+
+
+@dataclass(frozen=True)
+class DraftSection:
+    title: str
+    cells: list[DraftCell]
 
 
 def extract(
@@ -122,22 +145,73 @@ def extract(
     }
 
 
-def render_sections(cells: Cells, passages: Sequence[Passage]) -> list[tuple[str, str]]:
-    pages = {
-        (p.source_id, p.passage_id): p.page for p in passages if p.origin == "document"
-    }
+def build_draft(
+    cells: Cells, passages: Sequence[Passage], sources: Sequence[Source]
+) -> list[DraftSection]:
+    """Structure unique du brouillon, pour la page web, le Markdown et le Word (US-16).
 
-    def cell(key: str, limit: int | None = None) -> str:
-        lines = []
-        for sentence in cells[key][:limit]:
-            page = pages.get((sentence.source_id, sentence.passage_id))
-            location = f", p. {page}" if page else ""
-            lines.append(
-                f"[{sentence.source_id}] ({sentence.passage_id}{location}) « {sentence.text} »"
-            )
-        return "\n".join(lines) or EMPTY
+    `passages` : ceux des documents client. Ceux des sources citées sont recalculés, pas stockés.
+    """
+    cited = {sentence.source_id for found in cells.values() for sentence in found}
+    known = {(p.source_id, p.passage_id): p for p in passages}
+    for source in sources:
+        if source.source_id in cited:
+            known |= {(p.source_id, p.passage_id): p for p in source_passages(source)}
 
+    def section(name: str, title: str) -> DraftSection:
+        found = []
+
+        def cell(key: str, limit: int | None = None) -> str:
+            sentences = []
+            for number, sentence in enumerate(cells[key][:limit], start=1):
+                passage = known.get((sentence.source_id, sentence.passage_id))
+                if passage and sentence.text not in passage.text:
+                    passage = None
+                sentences.append(
+                    DraftSentence(
+                        f"{name}-{key}-{number}",
+                        sentence.text,
+                        sentence.source_id,
+                        sentence.passage_id,
+                        passage,
+                    )
+                )
+            found.append(sentences)
+            return "\0"  # repère de la case : le texte du gabarit qui la précède est son libellé
+
+        labels = TEMPLATES.get_template(name + ".j2").render(cell=cell).split("\0")
+        return DraftSection(
+            title,
+            [
+                DraftCell(label.strip(), sentences)
+                for label, sentences in zip(labels, found)
+            ],
+        )
+
+    return [section(name, title) for name, title in SECTIONS.items()]
+
+
+def _line(sentence: DraftSentence) -> str:
+    passage, location = sentence.passage, ""
+    if passage is None:
+        location = ", passage introuvable"
+    elif passage.origin == "document":
+        if passage.page:
+            location = f", p. {passage.page}"
+        elif passage.section:
+            location = f", section « {passage.section} »"
+    return f"[{sentence.source_id}] ({sentence.passage_id}{location}) « {sentence.text} »"
+
+
+def render_sections(draft: Sequence[DraftSection]) -> list[tuple[str, str]]:
+    """Texte des exports Markdown et Word : (titre, contenu) par rubrique."""
     return [
-        (title, TEMPLATES.get_template(name + ".j2").render(cell=cell))
-        for name, title in SECTIONS.items()
+        (
+            section.title,
+            "\n\n".join(
+                f"{cell.label}\n" + ("\n".join(map(_line, cell.sentences)) or EMPTY)
+                for cell in section.cells
+            ),
+        )
+        for section in draft
     ]
