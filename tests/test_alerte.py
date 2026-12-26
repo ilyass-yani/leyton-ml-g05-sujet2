@@ -5,10 +5,101 @@ import tarfile
 import tempfile
 import unittest
 from pathlib import Path
-from unittest.mock import patch
+from unittest.mock import Mock, patch
 
-from src.verification import pairs
+import numpy as np
+
+from src.verification import alerte, pairs
 from src.verification.pairs import Pair
+
+PASSAGE = "La normalisation locale réduit les faux rejets. Son effet sur les fissures reste à mesurer."
+ORIGINAL = "La normalisation locale réduit les faux rejets."
+
+
+class CheckTest(unittest.TestCase):
+    def setUp(self) -> None:
+        self.tmp = tempfile.TemporaryDirectory()
+        self.model_dir = Path(self.tmp.name)
+        for patcher in (
+            patch.object(alerte, "MODEL_DIR", self.model_dir),
+            patch.object(alerte, "Tokenizer"),
+            patch.object(alerte.onnxruntime, "InferenceSession"),
+        ):
+            patcher.start()
+            self.addCleanup(patcher.stop)
+        self.addCleanup(self.tmp.cleanup)
+        self.addCleanup(alerte._load.cache_clear)
+        alerte._load.cache_clear()
+
+    def install(self, logits: list[float], tokens: int = 5, threshold: object = 0.4) -> None:
+        for name in ("model.onnx", "tokenizer.json"):
+            (self.model_dir / name).touch()
+        (self.model_dir / "seuil.json").write_text(json.dumps({"seuil": threshold}), encoding="utf-8")
+        alerte.Tokenizer.from_file.return_value.encode.return_value = Mock(ids=[1] * tokens)
+        alerte.onnxruntime.InferenceSession.return_value.run.return_value = [np.array([logits])]
+
+    def check(self, sentence: str = "La normalisation augmente les faux rejets.") -> str:
+        return alerte.check(PASSAGE, ORIGINAL, sentence)
+
+    def test_score_under_the_threshold_raises_an_alert(self) -> None:
+        # Probabilités de soutien : 0,33 puis 0,50, pour un seuil de 0,40.
+        for logits, status in (([0.0, 0.0, 0.0], "alerte"), ([0.7, 0.0, 0.0], "sans_alerte")):
+            with self.subTest(status):
+                alerte._load.cache_clear()
+                self.install(logits)
+                self.assertEqual(self.check(), status)
+
+    def test_passage_is_the_premise_and_the_sentence_the_hypothesis(self) -> None:
+        self.install([3.0, 0.0, 0.0])
+        self.check("Phrase reformulée.")
+        alerte.Tokenizer.from_file.return_value.encode.assert_called_once_with(PASSAGE, "Phrase reformulée.")
+
+    def test_unchanged_sentence_needs_no_model(self) -> None:
+        self.assertEqual(self.check(f"  {ORIGINAL.replace(' ', chr(10))} "), "identique")
+        alerte.onnxruntime.InferenceSession.assert_not_called()
+
+    def test_a_piece_of_the_passage_is_not_treated_as_unchanged(self) -> None:
+        # « Son effet […] reste à mesurer » : couper la fin d'une phrase peut en changer le sens.
+        self.install([0.0, 5.0, 0.0])
+        self.assertEqual(self.check("Son effet sur les fissures"), "alerte")
+
+    def test_missing_file_is_never_reported_as_no_alert(self) -> None:
+        for name in ("model.onnx", "tokenizer.json", "seuil.json"):
+            with self.subTest(name):
+                self.install([5.0, 0.0, 0.0])
+                (self.model_dir / name).unlink()
+                with self.assertLogs(alerte.LOGGER, "WARNING"):
+                    self.assertEqual(self.check(), "non_faite")
+
+    def test_unusable_model_or_text_is_never_reported_as_no_alert(self) -> None:
+        nan = float("nan")
+        for case in (
+            {"logits": [nan, nan, nan]},
+            {"logits": [5.0]},
+            {"logits": [5.0, 0.0, 0.0], "tokens": alerte.MAX_TOKENS + 1},
+            {"logits": [5.0, 0.0, 0.0], "threshold": 0},
+            {"logits": [5.0, 0.0, 0.0], "threshold": nan},
+            {"logits": [5.0, 0.0, 0.0], "threshold": "0,4"},
+        ):
+            with self.subTest(case):
+                alerte._load.cache_clear()
+                self.install(**case)
+                with self.assertLogs(alerte.LOGGER, "WARNING"):
+                    self.assertEqual(self.check(), "non_faite")
+
+    def test_log_never_contains_the_text_of_the_client(self) -> None:
+        self.install([5.0, 0.0, 0.0])
+        alerte.onnxruntime.InferenceSession.return_value.run.side_effect = RuntimeError(PASSAGE)
+        with self.assertLogs(alerte.LOGGER, "WARNING") as logs:
+            self.assertEqual(self.check(), "non_faite")
+        self.assertNotIn("normalisation", "".join(logs.output))
+
+    def test_model_installed_later_is_used_without_restarting(self) -> None:
+        with self.assertLogs(alerte.LOGGER, "WARNING"):
+            self.assertEqual(self.check(), "non_faite")
+        self.install([5.0, 0.0, 0.0])
+        self.assertEqual(self.check(), "sans_alerte")
+
 
 def claim(number: int, docs: list[int], text: str, label: str | None = None) -> dict:
     evidence = {str(docs[0]): [{"sentences": [1], "label": label}]} if label else {}
