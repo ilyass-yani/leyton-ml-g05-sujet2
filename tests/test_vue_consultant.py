@@ -385,8 +385,9 @@ class ConsultantTest(unittest.TestCase):
         for dossier_id in (draft, "0" * 32):
             for page in ("", "/brouillon", "/differences"):
                 self.assertEqual(self.client.get(f"/consultant/{dossier_id}{page}").status_code, 404)
-            for action in ("analyse", "profil", "profil/rouvrir"):
-                self.assertEqual(self.client.post(f"/consultant/{dossier_id}/{action}").status_code, 404)
+            for action in ("analyse", "profil", "profil/rouvrir", "differences/anglais"):
+                response = self.client.post(f"/consultant/{dossier_id}/{action}", data={"notion": "fissures"})
+                self.assertEqual(response.status_code, 404)
 
     def test_list_shows_the_sending_date(self) -> None:
         dossier_id = self.send()
@@ -663,12 +664,54 @@ class ConsultantTest(unittest.TestCase):
         self.assertEqual(response.status_code, 404)
         self.assertIn('<p role="alert">Notion introuvable', response.text)
 
+    def save_english(self, dossier_id: str, notion: str, english: str):
+        return self.client.post(
+            f"/consultant/{dossier_id}/differences/anglais",
+            data={"notion": notion, "anglais": english},
+            follow_redirects=False,
+        )
+
+    def points(self, dossier_id: str) -> dict[str, dict]:
+        return dossiers.list_points(self.root, dossier_id)
+
+    def test_english_equivalents_are_saved_and_sort_the_notion_again(self) -> None:
+        dossier_id = self.sent_with_sources(mots_cles_fr=["fissures", "bruit de mesure"])
+        title = "Points de différence possibles (1)"
+        for english, saved, group in (
+            (" measurement  noise ; ;sensor noise; measurement noise", ["measurement noise", "sensor noise"], title),
+            ("measurement noise; crack detection", ["measurement noise", "crack detection"], "Notions déjà présentes"),
+            (" ; ", [], "Notions non vérifiables (1)"),
+        ):
+            with self.subTest(english):
+                response = self.save_english(dossier_id, "bruit de mesure", english)
+                self.assertEqual(response.status_code, 303)
+                self.assertEqual(response.headers["location"], f"/consultant/{dossier_id}/differences#notion-2")
+                self.assertEqual(self.points(dossier_id)["bruit de mesure"]["anglais"], saved)
+                found = self.notion_group(self.page(dossier_id, "/differences"), group)
+                self.assertIn(">bruit de mesure</a>", found)
+                self.assertIn(f'name="anglais" value="{" ; ".join(saved)}"', found)
+
+    def test_english_equivalents_are_refused_for_an_unknown_notion(self) -> None:
+        dossier_id = self.sent_with_sources(mots_cles_fr=["fissures", "mot ajouté"])
+        for notion in ("inconnue", "mot ajouté"):
+            response = self.save_english(dossier_id, notion, "word")
+            self.assertEqual(response.headers["location"], f"/consultant/{dossier_id}/differences")
+        self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
+        self.save_english(dossier_id, "fissures", "cracks")
+        self.assertEqual(self.points(dossier_id), {})
+
+    def test_english_equivalents_cannot_inject_html(self) -> None:
+        dossier_id = self.sent_with_sources()
+        self.save_english(dossier_id, "fissures", '"><script>alert(1)</script>')
+        self.assertNotIn("<script>alert", self.client.get(f"/consultant/{dossier_id}/differences").text)
+
     def test_possible_difference_is_never_stated_as_a_fact(self) -> None:
         dossier_id = self.sent_with_sources(mots_cles_fr=["bruit de mesure"])
+        self.save_english(dossier_id, "bruit de mesure", "measurement noise")
 
-        def compare(profile, passages, retained, others, _):
+        def compare(profile, passages, retained, others, english):
             other = retained[0].model_copy(update={"title": "Measurement noise"})
-            return compare_notions(profile, passages, retained, [other], {"bruit de mesure": ["measurement noise"]})
+            return compare_notions(profile, passages, retained, [other], english)
 
         with patch("src.app.main.compare_notions", side_effect=compare):
             page = " ".join(self.page(dossier_id, "/differences").split())
@@ -676,7 +719,6 @@ class ConsultantTest(unittest.TestCase):
             "Point de différence possible : notion absente des titres et résumés des 2 sources retenues.", page
         )
         self.assertIn("<strong>Présente dans 1 autre source</strong> du dossier, non retenue", page)
-        self.assertIn("Équivalents anglais cherchés : measurement noise", page)
         self.assertNotRegex(page.lower(), "nouveau|nouvelle|innovant|inédit")
 
     def test_differences_page_needs_a_finished_search_and_a_retained_source(self) -> None:

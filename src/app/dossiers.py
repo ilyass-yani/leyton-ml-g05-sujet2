@@ -235,6 +235,24 @@ def list_corrections(root: Path, dossier_id: str) -> list[dict]:
         return [dict(row) | {"source": Source.model_validate_json(row["source"])} for row in rows]
 
 
+def list_points(root: Path, dossier_id: str) -> dict[str, dict]:
+    """Saisies du consultant sur les points de différence (US-13) : notion -> `anglais` (liste) et `choix`."""
+    with _database(root) as db:
+        rows = db.execute("SELECT notion, anglais, choix FROM points_difference WHERE dossier_id = ?", (dossier_id,))
+        return {row["notion"]: {"anglais": json.loads(row["anglais"]), "choix": row["choix"]} for row in rows}
+
+
+def save_english(root: Path, dossier_id: str, notion: str, english: list[str]) -> None:
+    """Équivalents anglais d'une notion ; s'ils changent, le choix fait avec les anciens est effacé."""
+    with _database(root) as db:
+        db.execute(
+            "INSERT INTO points_difference (dossier_id, notion, anglais) VALUES (?, ?, ?)"
+            " ON CONFLICT (dossier_id, notion) DO UPDATE SET anglais = excluded.anglais, choix = NULL"
+            " WHERE anglais <> excluded.anglais",
+            (dossier_id, notion, json.dumps(english, ensure_ascii=False)),
+        )
+
+
 def analyze_dossier(root: Path, dossier_id: str) -> str | None:
     """Analyse un dossier envoyé. Renvoie None si son profil est prêt, sinon le message d'échec."""
     documents = [root / dossier_id / "documents" / d["nom"] for d in list_documents(root, dossier_id)]

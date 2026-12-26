@@ -21,6 +21,18 @@
 {% endif %}
 {% endmacro %}
 
+{% macro anglais(notion) %}
+{# Pas de hx-boost : la page entière change, la notion peut passer d'un groupe à l'autre. #}
+<form method="post" action="{{ request.url.path }}/anglais" hx-boost="false">
+  <input type="hidden" name="notion" value="{{ notion.sentence.text }}">
+  <label>
+    Équivalents anglais de « {{ notion.sentence.text }} »
+    <input name="anglais" value="{{ notion.english | join(" ; ") }}" size="40">
+  </label>
+  <button type="submit">Comparer</button>
+</form>
+{% endmacro %}
+
 {% block intro %}
 <h1>Points de différence possibles : {{ dossier.client }}</h1>
 {% if ready %}
@@ -28,6 +40,7 @@
 <p>
   L'outil cherche les mots-clés tirés des documents du client dans les titres et résumés des sources retenues.
   Il cherche les mots exacts : une source peut dire la même chose autrement. C'est à vous de trancher.
+  Séparez plusieurs équivalents anglais par « ; ».
 </p>
 {% if not retained %}
 <p role="status"><strong>Aucune source retenue</strong> : la comparaison est impossible.</p>
@@ -49,7 +62,7 @@
       {{ "de la seule source retenue" if retained == 1 else "des " ~ retained ~ " sources retenues" }}.
     </p>
     {{ autres(notion) }}
-    <p>Équivalents anglais cherchés : {{ notion.english | join(" ; ") }}</p>
+    {{ anglais(notion) }}
   </li>
   {% endfor %}
 </ul>
@@ -61,6 +74,7 @@
   <li>
     {% with sentence = notion.sentence %}{% include "_lien.html" %}{% endwith %}
     {{ autres(notion) }}
+    {{ anglais(notion) }}
   </li>
   {% endfor %}
 </ul>
@@ -71,6 +85,7 @@
   <li>
     {% with sentence = notion.sentence %}{% include "_lien.html" %}{% endwith %}
     <p>Présente dans {{ notion.retained }} source{{ "s" if notion.retained > 1 }} sur {{ retained }}.</p>
+    {{ anglais(notion) }}
   </li>
   {% endfor %}
 </ul>

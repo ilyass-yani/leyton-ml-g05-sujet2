@@ -17,7 +17,7 @@ from src import graph
 from src.app import dossiers
 from src.app.profil import DATE_FORMAT, correct_profile
 from src.generation.cir import EMPTY, DraftSentence
-from src.generation.differences import compare_notions
+from src.generation.differences import Notion, compare_notions
 from src.models import ProjectProfile, Source
 
 app = FastAPI(title="Rapports techniques justificatifs CIR/CII")
@@ -233,21 +233,39 @@ def show_draft(request: Request, dossier_id: str, phrase: str | None = None) -> 
     )
 
 
+def _notions(dossier_id: str) -> tuple[list[Notion] | None, int]:
+    """Notions du client comparées aux sources (None : recherche pas terminée), et nombre de sources retenues."""
+    root = app.state.dossiers_root
+    search = graph.read_search_results(dossiers.database_path(root), dossier_id)
+    if not search.complete:
+        return None, 0
+    profile = graph.read_profile(dossiers.database_path(root), dossier_id).profile
+    english = {notion: point["anglais"] for notion, point in dossiers.list_points(root, dossier_id).items()}
+    retained = [source for source, _ in search.ranking]
+    return compare_notions(profile, search.passages, retained, search.others, english), len(retained)
+
+
 @app.get("/consultant/{dossier_id}/differences", response_class=HTMLResponse)
 def show_differences(request: Request, dossier_id: str, notion: str | None = None) -> HTMLResponse:
-    """Notions du client comparées aux sources retenues (US-13)."""
+    """Points de différence possibles (US-13)."""
     dossier = _sent_dossier_or_404(dossier_id)
-    database = dossiers.database_path(app.state.dossiers_root)
-    search = graph.read_search_results(database, dossier_id)
-    notions = sentences = None
-    if search.complete:
-        profile = graph.read_profile(database, dossier_id).profile
-        retained = [source for source, _ in search.ranking]
-        notions = compare_notions(profile, search.passages, retained, search.others, {})
-        sentences = [item.sentence for item in notions]
+    notions, retained = _notions(dossier_id)
+    sentences = None if notions is None else [item.sentence for item in notions]
     missing = "Pas encore de comparaison : elle est faite une fois le profil validé et la recherche terminée."
-    context = {"notions": notions, "retained": len(search.ranking)}
+    context = {"notions": notions, "retained": retained}
     return _render_review(request, "differences.html", dossier, "notion", sentences, notion, missing, context)
+
+
+@app.post("/consultant/{dossier_id}/differences/anglais")
+def save_english(dossier_id: str, notion: str = Form(), anglais: str = Form("")) -> RedirectResponse:
+    _sent_dossier_or_404(dossier_id)
+    found = next((n.sentence for n in _notions(dossier_id)[0] or [] if n.sentence.text == notion), None)
+    if found:
+        terms = dict.fromkeys(filter(None, (" ".join(term.split()) for term in anglais.split(";"))))
+        dossiers.save_english(app.state.dossiers_root, dossier_id, notion, list(terms))
+    # Page restée ouverte pendant que le profil changeait : rien n'est enregistré, l'état actuel s'affiche.
+    anchor = f"#{found.sentence_id}" if found else ""
+    return RedirectResponse(f"/consultant/{dossier_id}/differences{anchor}", status_code=303)
 
 
 @app.post("/consultant/{dossier_id}/analyse")
