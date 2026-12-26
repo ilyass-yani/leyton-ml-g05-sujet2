@@ -381,13 +381,23 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
   {le corriger avant de valider}
 \criteres
 \begin{itemize}
+  \item l'outil compare une phrase reformulée par le consultant à son passage d'origine : les phrases
+        du brouillon sont copiées mot pour mot, il n'y a rien à vérifier tant qu'elles ne changent pas ;
   \item l'alerte s'affiche sur la phrase concernée ;
-  \item la précision et le rappel des alertes sont mesurés (métriques ALCE).
+  \item si le modèle est absent ou en panne, l'écran dit « vérification non faite », jamais « aucune
+        alerte » ;
+  \item le seuil est fixé sur des données de développement ; la précision et le rappel des alertes sont
+        mesurés sur des données séparées, en anglais (SciFact) et sur un petit jeu en français.
 \end{itemize}
 \taches
 \begin{itemize}
-  \item vérificateur NLI entraîné sur SciFact ;
-  \item mesure et affichage des alertes.
+  \item mesure d'un vérificateur NLI multilingue sans fine-tuning, puis entraîné sur SciFact, sur CPU ;
+        modèle hors de Git, licences vérifiées ;
+  \item petit jeu français de phrases reformulées, à relire par un autre membre ;
+  \item champ pour essayer une reformulation dans la page du brouillon, sans l'enregistrer : la
+        modification du rapport relève de US-18, qui reprendra la même vérification ;
+  \item documentation, avec la différence entre ALCE (qualité des citations d'un texte) et la précision
+        et le rappel des alertes (qualité du détecteur).
 \end{itemize}
 \necessite{US-12, US-16}
 
