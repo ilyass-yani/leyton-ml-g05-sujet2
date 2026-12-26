@@ -20,7 +20,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
-from src.generation.cir import extract, render_sections
+from src.generation.cir import build_draft, extract, render_sections
 from src.ingestion import RuleBasedProfileExtractor, ingest_file
 from src.models import (
     DateClaim,
@@ -254,7 +254,9 @@ def read_search_results(database: Path, dossier_id: str) -> SearchReview:
         ranking,
         [source for source in sources if source.source_id not in ranked_ids],
         state.values.get("ranking_method", ""),
-        render_sections(state.values["report"], state.values.get("passages", [])) if state.values.get("report") else None,
+        render_sections(build_draft(state.values["report"], state.values.get("passages", []), sources))
+        if state.values.get("report")
+        else None,
     )
 
 

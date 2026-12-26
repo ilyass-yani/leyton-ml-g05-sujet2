@@ -11,7 +11,7 @@ from docx import Document
 from src.models import Passage, ProjectProfile
 from src.search.rerank import RankedCandidate, Scorer, bm25_scores
 
-from .cir import EMPTY, Cells, extract, render_sections
+from .cir import EMPTY, Cells, build_draft, extract, render_sections
 
 
 @dataclass(frozen=True)
@@ -111,6 +111,11 @@ def _bibliography(ranked_sources: Sequence[RankedCandidate]) -> str:
     )
 
 
+def _body(report: Report) -> list[tuple[str, str]]:
+    sources = [item.candidate.source for item in report.ranked_sources]
+    return render_sections(build_draft(report.sections, report.passages, sources))
+
+
 def render_markdown(report: Report) -> str:
     lines = [
         f"# {report.title}",
@@ -121,7 +126,7 @@ def render_markdown(report: Report) -> str:
         f"Rédaction : `{report.writer}`",
         "",
     ]
-    for title, body in render_sections(report.sections, report.passages):
+    for title, body in _body(report):
         lines.extend([f"## {title}", "", body, ""])
     lines.extend(["## Bibliographie", "", _bibliography(report.ranked_sources), ""])
     return "\n".join(lines)
@@ -143,7 +148,7 @@ def write_docx(report: Report, output_path: str | Path) -> Path:
     notice.add_run(report.disclaimer).bold = True
     document.add_paragraph(f"Dossier : {report.dossier_id}")
     document.add_paragraph(f"Rédaction : {report.writer}")
-    section_map = render_sections(report.sections, report.passages)
+    section_map = _body(report)
     section_map.append(("Bibliographie", _bibliography(report.ranked_sources)))
     for title, body in section_map:
         document.add_heading(title, level=1)
