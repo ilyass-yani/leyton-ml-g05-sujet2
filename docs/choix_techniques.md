@@ -20,7 +20,7 @@
 - Une phrase du rapport généré ne peut pas être créée sans `source_id` ni `passage_id`; le passage dit s'il vient d'un document client ou d'une source.
 - L'origine affichée est la page pour un PDF, le titre de section pour un Word.
 - `Source.published` garde la précision donnée par la base (année, mois ou jour). Si elle ne permet pas de savoir si la source est antérieure au projet, US-06 devra la signaler.
-- Un seul fichier SQLite : les dossiers, documents et corrections dans nos tables; le profil, les sources, le rapport, l'étape et les versions dans celles du checkpointer LangGraph. Rien n'est stocké deux fois.
+- Un seul fichier SQLite : les dossiers, documents, corrections et choix sur les points de différence dans nos tables; le profil, les sources, le rapport, l'étape et les versions dans celles du checkpointer LangGraph. Rien n'est stocké deux fois.
 - L'application écrit déjà dans cette base (`data/private/dossiers/base.sqlite`). Un document existe s'il est dans la base : il y est ajouté en dernier, une fois lu et accepté, donc un dépôt interrompu ne laisse rien de visible.
 - `src/graph.py` : graphe LangGraph d'un dossier, sans LLM. Il analyse les documents puis attend la validation du profil par le consultant. Tout nouveau type mis dans l'état doit être ajouté à la liste `allowed_msgpack_modules` de ce fichier, sinon LangGraph avertit à la relecture.
 - Les connecteurs renvoient encore `SearchResult`; US-05 les passera à `Source`.
@@ -46,6 +46,14 @@
 - **Baseline BM25 figée** : `rank_bm25.BM25Okapi`; tokenisation Unicode en minuscules par groupes alphanumériques, sans stemming, tri décroissant par score, puis ordre d'entrée stable en cas d'égalité. Le top 20 est exporté.
 - **Reranker** : `BAAI/bge-reranker-v2-m3` en ONNX int8 avec `onnxruntime`, sans PyTorch dans l'application; un texte à la fois, car en int8 le score dépend sinon des autres textes du lot. Choix, entraînement et mesures : [reranker.md](reranker.md).
 - Une modification de cette tokenisation ou de la baseline doit être documentée et mesurée contre la version précédente.
+
+## Points de différence possibles
+
+- Notions comparées : les mots-clés français qui ont un passage d'origine. Un mot-clé saisi par le consultant n'en a pas, il n'est donc pas proposé.
+- Comparaison : la même que pour la relance (`_fold` de `broaden.py`), mots entiers, sans accent, ni majuscule, ni « s » final.
+- Sans équivalent anglais saisi, une notion absente est « non vérifiable ». Essai du 26/12/2026 avec OpenAlex sur les 24 notions de D1 à D3 : 15 sont absentes en français seul, 13 avec des équivalents anglais, dont 4 présentes dans des sources non retenues (« degré de cure » : 14 sources). Les équivalents de cet essai ne viennent pas d'un consultant.
+- Les mots-clés anglais du profil ne servent pas d'équivalents : rien ne dit à quelle notion française ils correspondent.
+- La table `points_difference` garde les équivalents et le choix. Changer les équivalents efface le choix; rouvrir le profil transforme une confirmation en « à reconfirmer », car les sources vont changer.
 
 ## Rapport et reproductibilité
 
