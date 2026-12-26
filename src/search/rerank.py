@@ -104,7 +104,7 @@ def source_text(source: Source) -> str:
     return " ".join(filter(None, (source.title, source.abstract)))
 
 
-def _passages(source: Source) -> list[Passage]:
+def source_passages(source: Source) -> list[Passage]:
     """Phrases du résumé, ou le titre s'il n'y a pas de résumé ; `offset` est la position dans ce champ."""
     section, text = ("résumé", source.abstract) if source.abstract else ("titre", source.title)
     # 20 caractères au moins et une majuscule ou un chiffre après le point : « et al. (2019) » ne coupe pas.
@@ -133,7 +133,7 @@ def order_sources(query: str, sources: Sequence[Source], scorer: Scorer) -> list
 
 def justify(query: str, ordered: Sequence[tuple[Source, float]], scorer: Scorer) -> list[RankedSource]:
     """Ajoute à chaque source la phrase la mieux notée par le même classement."""
-    passages = [passage for source, _ in ordered for passage in _passages(source)]
+    passages = [passage for source, _ in ordered for passage in source_passages(source)]
     if not passages:
         return []
     best: dict[str, tuple[float, Passage]] = {}
