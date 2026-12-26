@@ -44,6 +44,7 @@
 - arXiv est limité à une requête toutes les trois secondes par processus, conformément à ses conditions d'usage.
 - Les candidats sont fusionnés par DOI, puis par titre normalisé, et persistés en JSONL. La cible de backlog est de 100–300 candidats par dossier; le nombre réel dépend des résultats des API et doit être vérifié avant l'évaluation ML.
 - **Baseline BM25 figée** : `rank_bm25.BM25Okapi`; tokenisation Unicode en minuscules par groupes alphanumériques, sans stemming, tri décroissant par score, puis ordre d'entrée stable en cas d'égalité. Le top 20 est exporté.
+- **Reranker** : `BAAI/bge-reranker-v2-m3` en ONNX int8 avec `onnxruntime`, sans PyTorch dans l'application; un texte à la fois, car en int8 le score dépend sinon des autres textes du lot. Choix, entraînement et mesures : [reranker.md](reranker.md).
 - Une modification de cette tokenisation ou de la baseline doit être documentée et mesurée contre la version précédente.
 
 ## Rapport et reproductibilité

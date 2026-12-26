@@ -287,6 +287,8 @@ class ConsultantTest(unittest.TestCase):
         page = self.page(dossier_id)
         self.assertIn("EP1234567A1", page)
         self.assertIn("2022-03-17", page)
+        self.assertIn("Sources retenues, les plus proches du verrou en tête", page)
+        self.assertRegex(page, r"(?s)Score : -?\d+\.\d{3}</strong>.*?Passage \(résumé\) : <q>Résumé du brevet\.</q>")
         self.assertIn("Résumé du brevet.", page)
         self.assertIn("Voir sur Espacenet", page)
         self.assertIn("worldwide.espacenet.com", page)

@@ -51,7 +51,7 @@ def _found(source: Source, keywords: dict[str, str]) -> list[str]:
 
 def relevant_sources(profile: ProjectProfile, sources: Sequence[Source]) -> list[Source]:
     """Sources dont le titre ou le résumé contient au moins deux mots-clés du profil."""
-    # shortcut: présence de mots-clés, à remplacer par le score du reranker quand US-10 sera fusionnée.
+    # shortcut: présence de mots-clés, à remplacer par le score du reranker quand un seuil sera calé sur le dossier pilote.
     keywords = _keywords(profile)
     needed = min(2, len(keywords))
     return [source for source in sources if needed and len(_found(source, keywords)) >= needed]

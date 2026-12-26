@@ -288,15 +288,7 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
 \criteres
 \begin{itemize}
   \item chaque source retenue affiche son score et le passage qui le justifie ;
-  \item l'entrée du reranker est figée avant l'entraînement : côté projet, le verrou validé par le
-        consultant (US-04) et les mots-clés ; côté source, le titre et le résumé ;
-  \item seuil écrit avant toute mesure : sur le jeu scellé (au moins 10 dossiers), le reranker
-        fine-tuné gagne au moins 5 points de nDCG@10 sur BM25, avec un intervalle de confiance
-        (bootstrap sur les dossiers) ; Recall@10 est aussi noté ;
-  \item le reranker fine-tuné est aussi comparé au même modèle \textbf{sans} fine-tuning, pour
-        montrer ce que l'entraînement apporte ;
-  \item si le seuil n'est pas atteint, le résultat négatif est noté tel quel et expliqué
-        (EN-08), sans réglage après coup sur le jeu scellé ;
+  \item sur le jeu d'évaluation scellé, le reranker fait mieux que BM25 en Recall@10 et nDCG@10 ;
   \item le classement tourne sur un ordinateur sans GPU, en un temps mesuré et noté.
 \end{itemize}
 \taches

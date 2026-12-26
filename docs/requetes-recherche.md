@@ -35,7 +35,7 @@ Une source est comptée comme pertinente si son titre ou son résumé contient a
 
 Les nouvelles sources s'ajoutent aux anciennes sans doublon ; leur identifiant commence par le numéro de la relance (`R1-S4`). Si toutes les bases échouent, il n'y a pas de nouvelle relance et les résultats déjà trouvés sont gardés. L'écran du consultant indique le nombre de relances, le compte après chacune et si le résultat reste sous le seuil. Une source non pertinente au sens de cette règle reste affichée : la règle décide seulement s'il faut relancer.
 
-Les valeurs (2 mots-clés, 10 sources, 2 relances, 8 requêtes) sont des choix de départ dans `src/search/broaden.py`, pas des mesures. Le score du reranker (US-10) remplacera la règle des mots-clés. Le CLI `src.run` n'utilise pas le graphe et ne relance pas.
+Les valeurs (2 mots-clés, 10 sources, 2 relances, 8 requêtes) sont des choix de départ dans `src/search/broaden.py`, pas des mesures. Le score du reranker (US-10) pourra remplacer la règle des mots-clés quand un seuil aura été calé sur le dossier pilote. Le CLI `src.run` n'utilise pas le graphe et ne relance pas.
 
 ## Normalisation et fusion
 

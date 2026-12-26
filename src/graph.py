@@ -5,6 +5,8 @@ L'état est sauvegardé dans la base de l'application : la pause survit à un re
 
 from __future__ import annotations
 
+import logging
+import os
 import sqlite3
 from collections.abc import Iterator
 from contextlib import contextmanager
@@ -19,7 +21,16 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
 from src.ingestion import RuleBasedProfileExtractor, ingest_file
-from src.models import DateClaim, DossierState, EvidenceClaim, PassageRef, ProjectProfile, Source
+from src.models import (
+    DateClaim,
+    DossierState,
+    EvidenceClaim,
+    Passage,
+    PassageRef,
+    ProjectProfile,
+    RankedSource,
+    Source,
+)
 from src.search.broaden import (
     MAX_BROADENINGS,
     MIN_RELEVANT_SOURCES,
@@ -40,10 +51,13 @@ from src.search.providers import (
     SearchProvider,
     SemanticScholarProvider,
 )
+from src.search.rerank import TOP_K, get_scorer, justify, order_sources, ranking_query
+
+LOGGER = logging.getLogger(__name__)
 
 # Seuls types de src/models.py que LangGraph a le droit de relire : à compléter quand l'état en contient d'autres.
 _SERDE = JsonPlusSerializer(
-    allowed_msgpack_modules=[ProjectProfile, EvidenceClaim, DateClaim, PassageRef, Source]
+    allowed_msgpack_modules=[ProjectProfile, EvidenceClaim, DateClaim, PassageRef, Source, RankedSource, Passage]
 )
 
 
@@ -66,6 +80,9 @@ class SearchReview(NamedTuple):
     warnings: list[str]
     relevant_counts: list[int]  # une valeur par recherche : la première, puis chaque relance
     too_few: bool
+    ranking: list[tuple[Source, RankedSource]]  # sources retenues, la plus proche du verrou en tête
+    others: list[Source]
+    ranking_method: str
 
 
 def _research_providers() -> list[SearchProvider]:
@@ -93,7 +110,7 @@ def _wait_for_consultant(state: DossierState) -> DossierState:
 
 def _search_sources(
     state: DossierState, runtime: Runtime[Context]
-) -> Command[Literal["chercher_sources", "__end__"]]:
+) -> Command[Literal["chercher_sources", "classer_sources"]]:
     """Une recherche ; le nœud se rappelle lui-même tant qu'il y a trop peu de sources pertinentes (US-09)."""
     profile = state.get("profile")
     if profile is None:
@@ -122,7 +139,7 @@ def _search_sources(
                 "source_warnings": warnings,
                 "relevant_counts": [*counts, counts[-1] if counts else 0],
             },
-            goto=END,
+            goto="classer_sources",
         )
     found = new_sources(known, [candidate.source for candidate in collection.candidates])
     if attempt:
@@ -148,17 +165,47 @@ def _search_sources(
             ],
             "relevant_counts": counts,
         },
-        goto="chercher_sources" if counts[-1] < MIN_RELEVANT_SOURCES and attempt < MAX_BROADENINGS else END,
+        goto="chercher_sources" if counts[-1] < MIN_RELEVANT_SOURCES and attempt < MAX_BROADENINGS
+        else "classer_sources",
     )
+
+
+def _rank_sources(state: DossierState) -> DossierState:
+    """Classe les sources avec la méthode choisie par RERANKER ; BM25 prend le relais si le reranker échoue."""
+    profile, sources = state["profile"], state.get("sources", [])
+    method = os.getenv("RERANKER") or "bm25"
+    errors = state.get("search_errors", [])
+
+    def rank(method: str) -> DossierState:
+        scorer, query = get_scorer(method), ranking_query(profile, method)
+        ordered = order_sources(query, sources, scorer)
+        return {
+            "sources": [source for source, _ in ordered],
+            "ranking": justify(query, ordered[:TOP_K], scorer),
+            "ranking_method": method,
+        }
+
+    try:
+        return rank(method)
+    except Exception as error:  # modèle absent ou abîmé : la recherche déjà faite ne doit pas être perdue
+        if method == "bm25":
+            raise
+        LOGGER.exception("classement %s impossible", method)
+        return {
+            **rank("bm25"),
+            "search_errors": [*errors, f"Classement « {method} » impossible, BM25 utilisé à la place : {error}"],
+        }
 
 
 _BUILDER = StateGraph(DossierState, context_schema=Context)
 _BUILDER.add_node("analyser", _analyze)
 _BUILDER.add_node("valider_profil", _wait_for_consultant)
 _BUILDER.add_node("chercher_sources", _search_sources)
+_BUILDER.add_node("classer_sources", _rank_sources)
 _BUILDER.add_edge(START, "analyser")
 _BUILDER.add_edge("analyser", "valider_profil")
 _BUILDER.add_edge("valider_profil", "chercher_sources")
+_BUILDER.add_edge("classer_sources", END)
 
 
 @contextmanager
@@ -186,14 +233,22 @@ def read_search_results(database: Path, dossier_id: str) -> SearchReview:
     with _open(database) as graph:
         state = graph.get_state(_config(dossier_id))
     counts = state.values.get("relevant_counts", [])
+    sources = state.values.get("sources", [])
+    by_id = {source.source_id: source for source in sources}
+    # Vide pour un dossier cherché avant US-10 : toutes ses sources restent affichées, sans score.
+    ranking = [(by_id[item.source_id], item) for item in state.values.get("ranking", [])]
+    ranked_ids = {item.source_id for _, item in ranking}
     return SearchReview(
-        # Entre deux relances, les résultats sont encore partiels.
-        state.values.get("step") == "sources_trouvees" and "chercher_sources" not in state.next,
-        state.values.get("sources", []),
+        # Entre deux relances ou avant le classement, les résultats sont encore partiels.
+        state.values.get("step") == "sources_trouvees" and not state.next,
+        sources,
         state.values.get("search_errors", []),
         state.values.get("source_warnings", []),
         counts,
         bool(counts) and counts[-1] < MIN_RELEVANT_SOURCES,
+        ranking,
+        [source for source in sources if source.source_id not in ranked_ids],
+        state.values.get("ranking_method", ""),
     )
 
 
@@ -226,6 +281,8 @@ def reopen_profile(database: Path, dossier_id: str) -> None:
             {
                 "step": "analyse",
                 "sources": [],
+                "ranking": [],
+                "ranking_method": "",
                 "search_errors": [],
                 "source_warnings": [],
                 "relevant_counts": [],

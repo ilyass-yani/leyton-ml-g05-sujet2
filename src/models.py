@@ -115,6 +115,15 @@ class Source(StrictModel):
     url: str | None = Field(default=None, min_length=1)
 
 
+class RankedSource(StrictModel):
+    """Source retenue par le classement (US-10), avec la phrase qui justifie sa place."""
+
+    source_id: str = Field(min_length=1)
+    # Comparable seulement dans un même classement : BM25 n'a pas de maximum, le reranker va de 0 à 1.
+    score: float
+    passage: Passage
+
+
 class ReportSentence(StrictModel):
     """Phrase du rapport généré : elle ne peut pas exister sans sa source et son passage."""
 
@@ -134,7 +143,11 @@ class DossierState(TypedDict, total=False):
     step: Step
     profile: ProjectProfile
     passages: list[Passage]
+    # Les plus proches du verrou en tête une fois le classement fait.
     sources: list[Source]
+    # Les premières de `sources`, avec score et passage.
+    ranking: list[RankedSource]
+    ranking_method: str
     search_errors: list[str]
     source_warnings: list[str]
     # Sources pertinentes après la première recherche, puis après chaque relance (US-09).
