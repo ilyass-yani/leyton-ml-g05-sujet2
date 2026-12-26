@@ -43,6 +43,16 @@ Application web (FastAPI + Jinja2 + HTMX), à ouvrir sur http://127.0.0.1:8000 :
 
 Quand le consultant valide un profil complet, l'application lance la recherche multi-bases et affiche les notices et les erreurs éventuelles. Les filtres d'antériorité et les contrôles DOI indiquent aussi les sources écartées. EPO OPS ajoute les brevets lorsque les variables `EPO_OPS_KEY` et `EPO_OPS_SECRET` sont configurées.
 
+La vue consultant (http://127.0.0.1:8000/consultant) liste les dossiers envoyés par les clients. Un clic ouvre le brouillon s'il existe, sinon le profil. États possibles :
+
+- **Analyse non faite** : l'analyse des documents a échoué ou n'a pas été lancée; le consultant peut la lancer depuis le dossier.
+- **Profil à vérifier** : le profil attend la correction et la validation du consultant.
+- **Recherche non terminée** : la recherche est en cours, ou elle s'est arrêtée; dans ce second cas, rouvrir puis revalider le profil.
+- **Brouillon prêt à relire** : le brouillon CIR est généré.
+- **Profil validé** : ancien dossier, recherché avant l'ajout du brouillon.
+
+La colonne « Remarques » signale les erreurs pendant la recherche et l'absence de source retenue.
+
 Recherche seule :
 
 ```powershell

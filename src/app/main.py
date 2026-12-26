@@ -160,8 +160,9 @@ def _render_profile(
 @app.get("/consultant", response_class=HTMLResponse)
 def list_sent_dossiers(request: Request) -> HTMLResponse:
     root = app.state.dossiers_root
+    database = dossiers.database_path(root)
     sent = [
-        (dossier, graph.read_profile(dossiers.database_path(root), dossier["id"]))
+        (dossier, graph.read_profile(database, dossier["id"]), graph.read_search_results(database, dossier["id"]))
         for dossier in dossiers.list_sent_dossiers(root)
     ]
     return templates.TemplateResponse(request, "consultant.html", {"dossiers": sent})
