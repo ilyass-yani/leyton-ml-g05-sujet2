@@ -12,5 +12,6 @@
 | 2026-12-26 | Codex | À compléter | US-10 : récupération des résultats de développement, mesure CPU et vérifications hors ligne | Relecture humaine à faire |
 | 2026-12-26 | Codex | À compléter | US-11 : vérification des tests de stockage et d’export | Relecture humaine à faire |
 | 2026-12-26 | Codex | À compléter | US-12 : lecture du guide CIR 2025, trame, gabarits, génération et tests hors ligne | Vérification humaine et comparaison au modèle Leyton à faire |
+| 2026-12-26 | Claude Code | OY | US-15 : états de la liste des dossiers, lien vers le brouillon, remarques sur la recherche, tests et suivi | Critères et plan validés par OY avant le code ; tests hors ligne exécutés ; relecture humaine du code à faire |
 
 Aucune donnée réelle de client n'a été fournie volontairement pour créer les exemples. Les scénarios sont fictifs et leurs valeurs ne doivent pas être présentées comme des résultats de recherche réels. Les membres doivent renseigner leur nom et confirmer les vérifications avant de déclarer ces entrées validées.

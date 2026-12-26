@@ -27,7 +27,7 @@ E interface et coordination. Référents à choisir en réunion.
 | US-12 | Un brouillon qui suit la trame CIR | Must | D | En cours | 26/12 : critères et tâches validés, trame CIR, gabarits et tests sur `ml/us-12-trame-cir_coco`, relecture à faire |
 | US-13 | Des points de différence proposés | Should | D | À faire | |
 | US-14 | Une alerte sur les extraits mal choisis | Could | B | À faire | |
-| US-15 | Voir les dossiers à relire | Should | E | Validée | 26/12 : critères et tâches validés par OY |
+| US-15 | Voir les dossiers à relire | Should | E | En cours | 26/12 : critères et tâches validés par OY ; états de la recherche et du brouillon, lien vers le brouillon et remarques sur `ui/us-15-liste-dossiers_OY` ; relecture croisée à faire |
 | US-16 | Remonter d'une phrase à sa source | Must | D | À faire | |
 | US-17 | Retirer ou ajouter une source | Must | B | À faire | |
 | US-18 | Modifier puis valider le rapport | Must | E | À faire | |
@@ -70,3 +70,4 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 26/12 : US-11 en cours. Vérification hors ligne du stockage et de l’export des corrections fictives. Relecture croisée à faire.
 - 26/12 : US-12 validée puis en cours. Fiche descriptive du guide CIR 2025, neuf gabarits Jinja2, citations paginées et sélection BM25 puis BGE en option. Brouillon visible après classement et exportable par la CLI. Comparaison au modèle Leyton et relecture croisée à faire.
 - 26/12 : US-15 validée par OY, critères précisés dans `issues.tex` : date d'envoi au lieu de la date de dépôt (qui n'est pas enregistrée), clic vers le brouillon s'il existe, sinon vers le profil, erreurs de recherche signalées.
+- 26/12 : US-15 en cours : la liste du consultant distingue « Recherche non terminée » et « Brouillon prêt à relire », ouvre directement le brouillon s'il existe et signale les erreurs de recherche ou l'absence de source ; une recherche plantée s'affiche comme une recherche en cours, il faut rouvrir puis revalider le profil ; « rapport validé » viendra avec US-18 ; 162 tests et Ruff passent, lien testé dans Edge ; reste la relecture par un autre membre.
