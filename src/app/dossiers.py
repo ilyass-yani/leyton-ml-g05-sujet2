@@ -253,6 +253,23 @@ def save_english(root: Path, dossier_id: str, notion: str, english: list[str]) -
         )
 
 
+def save_choice(root: Path, dossier_id: str, notion: str, choice: Literal["confirme", "rejete"]) -> None:
+    """Choix du consultant sur un point de différence, dont les équivalents anglais sont déjà enregistrés."""
+    with _database(root) as db:
+        db.execute(
+            "UPDATE points_difference SET choix = ? WHERE dossier_id = ? AND notion = ?", (choice, dossier_id, notion)
+        )
+
+
+def ask_choices_again(root: Path, dossier_id: str) -> None:
+    """Le profil est rouvert, les sources vont changer : une confirmation est à refaire, un rejet reste."""
+    with _database(root) as db:
+        db.execute(
+            "UPDATE points_difference SET choix = 'a_reconfirmer' WHERE dossier_id = ? AND choix = 'confirme'",
+            (dossier_id,),
+        )
+
+
 def analyze_dossier(root: Path, dossier_id: str) -> str | None:
     """Analyse un dossier envoyé. Renvoie None si son profil est prêt, sinon le message d'échec."""
     documents = [root / dossier_id / "documents" / d["nom"] for d in list_documents(root, dossier_id)]

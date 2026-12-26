@@ -19,8 +19,8 @@ from src.app import dossiers
 from src.app.main import app
 from src.generation.cir import DraftCell, DraftSection, DraftSentence
 from src.generation.differences import compare_notions
-from src.models import Passage, Source
-from src.search.collection import CollectionResult
+from src.models import Passage, RankedSource, Source
+from src.search.collection import Candidate, CollectionResult
 from src.search.providers import SearchError, SearchResult
 from src.search.rerank import source_passages
 
@@ -385,8 +385,9 @@ class ConsultantTest(unittest.TestCase):
         for dossier_id in (draft, "0" * 32):
             for page in ("", "/brouillon", "/differences"):
                 self.assertEqual(self.client.get(f"/consultant/{dossier_id}{page}").status_code, 404)
-            for action in ("analyse", "profil", "profil/rouvrir", "differences/anglais"):
-                response = self.client.post(f"/consultant/{dossier_id}/{action}", data={"notion": "fissures"})
+            for action in ("analyse", "profil", "profil/rouvrir", "differences/anglais", "differences/choix"):
+                form = {"notion": "fissures", "choix": "confirme"}
+                response = self.client.post(f"/consultant/{dossier_id}/{action}", data=form)
                 self.assertEqual(response.status_code, 404)
 
     def test_list_shows_the_sending_date(self) -> None:
@@ -699,6 +700,77 @@ class ConsultantTest(unittest.TestCase):
         self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
         self.save_english(dossier_id, "fissures", "cracks")
         self.assertEqual(self.points(dossier_id), {})
+
+    def choose(self, dossier_id: str, notion: str, choice: str):
+        return self.client.post(
+            f"/consultant/{dossier_id}/differences/choix",
+            data={"notion": notion, "choix": choice},
+            follow_redirects=False,
+        )
+
+    def test_consultant_confirms_or_rejects_a_possible_difference(self) -> None:
+        dossier_id = self.sent_with_sources(mots_cles_fr=["bruit de mesure"])
+        self.save_english(dossier_id, "bruit de mesure", "measurement noise")
+        draft = self.page(dossier_id, "/brouillon")
+        for choice, shown, button, hidden in (
+            ("confirme", "<strong>Confirmé</strong>", 'value="rejete"', 'value="confirme"'),
+            ("rejete", "<strong>Rejeté</strong>", 'value="confirme"', 'value="rejete"'),
+        ):
+            with self.subTest(choice):
+                response = self.choose(dossier_id, "bruit de mesure", choice)
+                self.assertEqual(response.headers["location"], f"/consultant/{dossier_id}/differences#notion-1")
+                page = self.page(dossier_id, "/differences")
+                self.assertIn(shown, page)
+                self.assertIn(button, page)
+                self.assertNotIn(hidden, page)
+                # Le consultant rédige la comparaison : un point confirmé n'entre pas dans le rapport.
+                self.assertEqual("Comparaison à rédiger par le consultant" in page, choice == "confirme")
+                self.assertEqual(self.page(dossier_id, "/brouillon"), draft)
+        self.assertEqual(self.choose(dossier_id, "bruit de mesure", "a_reconfirmer").status_code, 422)
+
+    def test_only_a_possible_difference_can_be_chosen(self) -> None:
+        dossier_id = self.sent_with_sources(mots_cles_fr=["fissures", "bruit de mesure"])
+        self.save_english(dossier_id, "fissures", "cracks")
+        for notion in ("fissures", "bruit de mesure", "inconnue"):  # présente, non vérifiable, absente du profil
+            self.assertEqual(self.choose(dossier_id, notion, "confirme").status_code, 303)
+        self.assertEqual({notion: point["choix"] for notion, point in self.points(dossier_id).items()}, {"fissures": None})
+
+    def test_new_english_equivalents_erase_the_choice(self) -> None:
+        dossier_id = self.sent_with_sources(mots_cles_fr=["bruit de mesure"])
+        self.save_english(dossier_id, "bruit de mesure", "measurement noise")
+        self.choose(dossier_id, "bruit de mesure", "confirme")
+        for english, choice in (("measurement noise", "confirme"), ("sensor noise", None)):
+            self.save_english(dossier_id, "bruit de mesure", english)
+            self.assertEqual(self.points(dossier_id)["bruit de mesure"]["choix"], choice)
+
+    def test_reopened_profile_keeps_rejections_and_asks_confirmations_again(self) -> None:
+        notions = ["fissures", "bruit de mesure"]
+        dossier_id, other = (self.send(client=client) for client in ("Alpha Fictif", "Beta Fictif"))
+        for each in (dossier_id, other):
+            self.validate(each, mots_cles_fr=notions)
+            for notion, choice in zip(notions, ("confirme", "rejete")):
+                dossiers.save_english(self.root, each, notion, ["word"])
+                dossiers.save_choice(self.root, each, notion, choice)
+        self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
+        self.assertEqual(
+            self.points(dossier_id),
+            {
+                "fissures": {"anglais": ["word"], "choix": "a_reconfirmer"},
+                "bruit de mesure": {"anglais": ["word"], "choix": "rejete"},
+            },
+        )
+        self.assertEqual(self.points(other)["fissures"]["choix"], "confirme")
+        paper = Source(source_id="S1", provider="fixture", title="Autre sujet")
+        with patch("src.graph.collect_candidates", return_value=CollectionResult([], [Candidate("S1", paper)], [], [])):
+            self.validate(dossier_id, mots_cles_fr=notions, date_debut="03/03/2025")
+        search = graph.read_search_results(dossiers.database_path(self.root), dossier_id)
+        ranking = [(paper, RankedSource(source_id="S1", score=1.0, passage=source_passages(paper)[0]))]
+        with patch("src.graph.read_search_results", return_value=search._replace(ranking=ranking)):
+            page = self.page(dossier_id, "/differences")
+            self.assertIn("<strong>À reconfirmer</strong>", page)
+            self.assertIn("<strong>Rejeté</strong>", page)
+            self.choose(dossier_id, "fissures", "confirme")
+        self.assertEqual(self.points(dossier_id)["fissures"]["choix"], "confirme")
 
     def test_english_equivalents_cannot_inject_html(self) -> None:
         dossier_id = self.sent_with_sources()

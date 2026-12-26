@@ -6,6 +6,7 @@ Lancer depuis la racine du dépôt : `python -m uvicorn src.app.main:app --reloa
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -245,6 +246,16 @@ def _notions(dossier_id: str) -> tuple[list[Notion] | None, int]:
     return compare_notions(profile, search.passages, retained, search.others, english), len(retained)
 
 
+def _notion(dossier_id: str, text: str) -> Notion | None:
+    """None si la page est restée ouverte pendant que le profil changeait : il n'y a alors rien à enregistrer."""
+    return next((notion for notion in _notions(dossier_id)[0] or [] if notion.sentence.text == text), None)
+
+
+def _back_to_notion(dossier_id: str, notion: Notion | None) -> RedirectResponse:
+    anchor = f"#{notion.sentence.sentence_id}" if notion else ""
+    return RedirectResponse(f"/consultant/{dossier_id}/differences{anchor}", status_code=303)
+
+
 @app.get("/consultant/{dossier_id}/differences", response_class=HTMLResponse)
 def show_differences(request: Request, dossier_id: str, notion: str | None = None) -> HTMLResponse:
     """Points de différence possibles (US-13)."""
@@ -252,20 +263,30 @@ def show_differences(request: Request, dossier_id: str, notion: str | None = Non
     notions, retained = _notions(dossier_id)
     sentences = None if notions is None else [item.sentence for item in notions]
     missing = "Pas encore de comparaison : elle est faite une fois le profil validé et la recherche terminée."
-    context = {"notions": notions, "retained": retained}
+    points = dossiers.list_points(app.state.dossiers_root, dossier_id)
+    context = {"notions": notions, "retained": retained, "points": points}
     return _render_review(request, "differences.html", dossier, "notion", sentences, notion, missing, context)
 
 
 @app.post("/consultant/{dossier_id}/differences/anglais")
 def save_english(dossier_id: str, notion: str = Form(), anglais: str = Form("")) -> RedirectResponse:
     _sent_dossier_or_404(dossier_id)
-    found = next((n.sentence for n in _notions(dossier_id)[0] or [] if n.sentence.text == notion), None)
+    found = _notion(dossier_id, notion)
     if found:
         terms = dict.fromkeys(filter(None, (" ".join(term.split()) for term in anglais.split(";"))))
         dossiers.save_english(app.state.dossiers_root, dossier_id, notion, list(terms))
-    # Page restée ouverte pendant que le profil changeait : rien n'est enregistré, l'état actuel s'affiche.
-    anchor = f"#{found.sentence_id}" if found else ""
-    return RedirectResponse(f"/consultant/{dossier_id}/differences{anchor}", status_code=303)
+    return _back_to_notion(dossier_id, found)
+
+
+@app.post("/consultant/{dossier_id}/differences/choix")
+def save_choice(
+    dossier_id: str, notion: str = Form(), choix: Literal["confirme", "rejete"] = Form()
+) -> RedirectResponse:
+    _sent_dossier_or_404(dossier_id)
+    found = _notion(dossier_id, notion)
+    if found and found.status == "possible":
+        dossiers.save_choice(app.state.dossiers_root, dossier_id, notion, choix)
+    return _back_to_notion(dossier_id, found)
 
 
 @app.post("/consultant/{dossier_id}/analyse")
@@ -304,5 +325,7 @@ def reopen_profile(dossier_id: str) -> RedirectResponse:
     _sent_dossier_or_404(dossier_id)
     database = dossiers.database_path(app.state.dossiers_root)
     if graph.read_profile(database, dossier_id).validated:
+        # En premier : si la suite échoue, il reste au pire une confirmation à refaire.
+        dossiers.ask_choices_again(app.state.dossiers_root, dossier_id)
         graph.reopen_profile(database, dossier_id)
     return RedirectResponse(f"/consultant/{dossier_id}", status_code=303)

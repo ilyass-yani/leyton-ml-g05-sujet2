@@ -33,6 +33,22 @@
 </form>
 {% endmacro %}
 
+{% macro choix(notion) %}
+{% set choice = points[notion.sentence.text].choix %}
+{% if choice == "confirme" %}
+<p><strong>Confirmé</strong> par le consultant. Comparaison à rédiger par le consultant : elle n'est pas ajoutée au rapport.</p>
+{% elif choice == "rejete" %}
+<p><strong>Rejeté</strong> par le consultant.</p>
+{% elif choice == "a_reconfirmer" %}
+<p><strong>À reconfirmer</strong> : ce point était confirmé, mais le profil a été rouvert et la recherche refaite.</p>
+{% endif %}
+<form method="post" action="{{ request.url.path }}/choix" hx-boost="false">
+  <input type="hidden" name="notion" value="{{ notion.sentence.text }}">
+  {% if choice != "confirme" %}<button name="choix" value="confirme">Confirmer « {{ notion.sentence.text }} »</button>{% endif %}
+  {% if choice != "rejete" %}<button name="choix" value="rejete">Rejeter « {{ notion.sentence.text }} »</button>{% endif %}
+</form>
+{% endmacro %}
+
 {% block intro %}
 <h1>Points de différence possibles : {{ dossier.client }}</h1>
 {% if ready %}
@@ -62,6 +78,7 @@
       {{ "de la seule source retenue" if retained == 1 else "des " ~ retained ~ " sources retenues" }}.
     </p>
     {{ autres(notion) }}
+    {{ choix(notion) }}
     {{ anglais(notion) }}
   </li>
   {% endfor %}
