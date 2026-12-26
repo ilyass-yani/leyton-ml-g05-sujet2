@@ -28,7 +28,7 @@ E interface et coordination. Référents à choisir en réunion.
 | US-13 | Des points de différence proposés | Should | D | À faire | |
 | US-14 | Une alerte sur les extraits mal choisis | Could | B | À faire | |
 | US-15 | Voir les dossiers à relire | Should | E | En cours | 26/12 : critères et tâches validés par OY ; états de la recherche et du brouillon, lien vers le brouillon et remarques (PR #93, fusionnée) ; critères à vérifier devant un autre membre |
-| US-16 | Remonter d'une phrase à sa source | Must | D | À faire | |
+| US-16 | Remonter d'une phrase à sa source | Must | D | Validée | 26/12 : critères et tâches validés par OY |
 | US-17 | Retirer ou ajouter une source | Must | B | À faire | |
 | US-18 | Modifier puis valider le rapport | Must | E | À faire | |
 | US-19 | Retrouver les versions précédentes | Should | E | À faire | |
@@ -72,3 +72,4 @@ Une ligne par carte validée ou terminée, la plus récente en bas : `JJ/MM : ca
 - 26/12 : US-15 validée par OY, critères précisés dans `issues.tex` : date d'envoi au lieu de la date de dépôt (qui n'est pas enregistrée), clic vers le brouillon s'il existe, sinon vers le profil, erreurs de recherche signalées.
 - 26/12 : US-15 en cours : la liste du consultant distingue « Recherche non terminée » et « Brouillon prêt à relire », ouvre directement le brouillon s'il existe et signale les erreurs de recherche ou l'absence de source ; une recherche plantée s'affiche comme une recherche en cours, il faut rouvrir puis revalider le profil ; « rapport validé » viendra avec US-18 ; 162 tests et Ruff passent, lien testé dans Edge ; reste la relecture par un autre membre.
 - 26/12 : US-15, test instable corrigé : `test_list_shows_a_running_search` lisait parfois la liste avant que LangGraph ait enregistré l'état en arrière-plan ; il attend maintenant cet enregistrement (5 secondes au plus). L'application ne change pas.
+- 26/12 : US-16 validée par OY, critères précisés dans `issues.tex` : page (PDF) ou section (Word), phrase surlignée dans son passage, numéro et lien des brevets, usage au clavier, message clair si la source est introuvable.
