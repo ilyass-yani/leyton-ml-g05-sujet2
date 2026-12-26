@@ -10,6 +10,7 @@ from unittest.mock import Mock, patch
 import numpy as np
 
 from src.verification import alerte, pairs
+from src.verification.measure import Scored, alerts, best_threshold, f1
 from src.verification.pairs import Pair
 
 PASSAGE = "La normalisation locale réduit les faux rejets. Son effet sur les fissures reste à mesurer."
@@ -99,6 +100,32 @@ class CheckTest(unittest.TestCase):
             self.assertEqual(self.check(), "non_faite")
         self.install([5.0, 0.0, 0.0])
         self.assertEqual(self.check(), "sans_alerte")
+
+
+class MeasureTest(unittest.TestCase):
+    def scored(self, *items: tuple[bool, float]) -> list[Scored]:
+        return [Scored(Pair("p", "s", "SUPPORT" if ok else "NOINFO", "g"), score) for ok, score in items]
+
+    def test_precision_counts_alerts_and_recall_counts_unsupported_sentences(self) -> None:
+        scored = self.scored((False, 0.1), (True, 0.2), (False, 0.3), (False, 0.8), (True, 0.9))
+        right, found = alerts(scored, 0.5)
+        self.assertEqual((sum(right), len(right)), (2, 3))
+        self.assertEqual((sum(found), len(found)), (2, 3))
+        self.assertAlmostEqual(f1(scored, 0.5), 2 / 3)
+
+    def test_score_equal_to_the_threshold_is_not_an_alert(self) -> None:
+        self.assertEqual(alerts(self.scored((False, 0.5)), 0.5), ([], [False]))
+
+    def test_threshold_separates_both_sets_when_it_can(self) -> None:
+        first = self.scored((False, 0.1), (True, 0.6))
+        second = self.scored((False, 0.4), (True, 0.9))
+        self.assertAlmostEqual(best_threshold([first, second]), 0.5)
+
+    def test_small_set_weighs_as_much_as_the_large_one(self) -> None:
+        large = self.scored(*[(False, 0.1)] * 50, *[(True, 0.3)] * 50)
+        small = self.scored((False, 0.5), (False, 0.6), (True, 0.8))
+        # À 0,2 le grand jeu est parfait et le petit rate tout ; à 0,7 le petit est parfait.
+        self.assertAlmostEqual(best_threshold([large, small]), 0.7)
 
 
 def claim(number: int, docs: list[int], text: str, label: str | None = None) -> dict:
