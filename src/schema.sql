@@ -27,3 +27,12 @@ CREATE TABLE IF NOT EXISTS corrections (
     action      TEXT NOT NULL CHECK (action IN ('retrait', 'ajout')),
     faite_le    TEXT NOT NULL
 ) STRICT;
+
+-- Points de différence possibles (US-13) : ce que le consultant a saisi pour chaque notion du client.
+CREATE TABLE IF NOT EXISTS points_difference (
+    dossier_id  TEXT NOT NULL REFERENCES dossiers (id),
+    notion      TEXT NOT NULL,  -- mot-clé du client, tel que dans le profil validé
+    anglais     TEXT NOT NULL DEFAULT '[]' CHECK (json_valid(anglais)),  -- équivalents saisis, en JSON
+    choix       TEXT CHECK (choix IN ('confirme', 'rejete', 'a_reconfirmer')),  -- NULL : pas de choix
+    PRIMARY KEY (dossier_id, notion)
+) STRICT;

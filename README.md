@@ -114,6 +114,20 @@ Les exports Markdown et Word, produits par la ligne de commande, suivent la [mê
 Les extraits des documents Word du client ne sont pas encore cités, faute de numéro de page.
 Les cases sans preuve paginée du client ou sans source retenue restent à compléter.
 
+## Points de différence possibles
+
+La page `/consultant/<dossier>/differences`, ouverte depuis le brouillon ou le profil, compare les mots-clés
+français tirés des documents du client aux titres et résumés des sources retenues :
+
+- **point de différence possible** : notion absente en français et en anglais;
+- **non vérifiable** : notion absente, mais sans équivalent anglais saisi par le consultant;
+- **déjà présente** : notion trouvée dans au moins une source retenue.
+
+Le consultant saisit les équivalents anglais, puis confirme ou rejette chaque point. Son choix est gardé dans la
+base. Si le profil est rouvert, un rejet reste et une confirmation est à refaire. Un point confirmé n'entre pas dans
+le rapport : le consultant rédige la comparaison. L'outil cherche les mots exacts, donc une source peut dire la même
+chose autrement; il signale aussi les notions présentes dans des sources trouvées mais non retenues.
+
 ## Limites Phase 2
 
 Le pipeline produit un brouillon reproductible et expose les sources candidates. La pertinence scientifique doit encore être évaluée humainement; BM25 n'est pas une preuve de pertinence. Le vérificateur de citations, l'évaluation ML, le rapport manuel de comparaison et le scellement d'un nouveau jeu de test sont prévus dans les phases suivantes.

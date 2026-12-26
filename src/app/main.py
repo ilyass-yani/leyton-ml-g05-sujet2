@@ -3,8 +3,10 @@
 Lancer depuis la racine du dépôt : `python -m uvicorn src.app.main:app --reload`
 """
 
+from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
+from typing import Literal
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -15,8 +17,9 @@ from fastapi.templating import Jinja2Templates
 from src import graph
 from src.app import dossiers
 from src.app.profil import DATE_FORMAT, correct_profile
-from src.generation.cir import EMPTY
-from src.models import ProjectProfile
+from src.generation.cir import EMPTY, DraftSentence
+from src.generation.differences import Notion, compare_notions
+from src.models import ProjectProfile, Source
 
 app = FastAPI(title="Rapports techniques justificatifs CIR/CII")
 app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
@@ -183,34 +186,107 @@ def show_profile(request: Request, dossier_id: str) -> HTMLResponse:
     )
 
 
+def _render_review(
+    request: Request,
+    template: str,
+    dossier: dict,
+    name: str,
+    sentences: list[DraftSentence] | None,
+    chosen: str | None,
+    missing: str,
+    context: dict,
+    sources: Sequence[Source] = (),
+) -> HTMLResponse:
+    """Écran `relecture.html` : `sentences` à gauche (None : `missing` dit pourquoi), source de `chosen` à droite."""
+    sentence = next((s for s in sentences or [] if s.sentence_id == chosen), None)
+    error = None
+    if sentences is None:
+        error = missing
+    elif chosen is not None and sentence is None:
+        error = f"{name.capitalize()} introuvable : cette page a changé depuis son ouverture."
+    elif sentence and sentence.passage is None:
+        error = (
+            f"Source introuvable : le passage {sentence.passage_id} n'existe pas ou ne contient pas cette {name}. "
+            "Ne l'utilisez pas sans la vérifier dans le document."
+        )
+    context |= {
+        "dossier": dossier,
+        "name": name,
+        "ready": sentences is not None,
+        "error": error,
+        "sentence": sentence,
+        # None pour un texte tiré d'un document client.
+        "source": next((s for s in sources if sentence and s.source_id == sentence.source_id), None),
+    }
+    return templates.TemplateResponse(request, template, context, status_code=404 if error else 200)
+
+
 @app.get("/consultant/{dossier_id}/brouillon", response_class=HTMLResponse)
 def show_draft(request: Request, dossier_id: str, phrase: str | None = None) -> HTMLResponse:
-    """Brouillon à gauche ; à droite, la source de `phrase` (identifiant d'une phrase du brouillon)."""
     dossier = _sent_dossier_or_404(dossier_id)
     search = graph.read_search_results(dossiers.database_path(app.state.dossiers_root), dossier_id)
     draft = search.draft if search.complete else None
-    sentences = {s.sentence_id: s for section in draft or [] for cell in section.cells for s in cell.sentences}
-    sentence = sentences.get(phrase)
-    error = None
-    if not draft:
-        error = "Ce dossier n'a pas de brouillon : il est créé une fois le profil validé et la recherche terminée."
-    elif phrase is not None and sentence is None:
-        error = "Phrase introuvable : le brouillon a changé depuis l'ouverture de cette page."
-    elif sentence and sentence.passage is None:
-        error = (
-            f"Source introuvable : le passage {sentence.passage_id} n'existe pas ou ne contient pas cette phrase. "
-            "Ne l'utilisez pas sans la vérifier dans le document."
-        )
-    context = {
-        "dossier": dossier,
-        "draft": draft,
-        "empty": EMPTY,
-        "error": error,
-        "sentence": sentence,
-        # None pour une phrase d'un document client.
-        "source": next((s for s in search.sources if sentence and s.source_id == sentence.source_id), None),
-    }
-    return templates.TemplateResponse(request, "brouillon.html", context, status_code=404 if error else 200)
+    sentences = [s for section in draft for cell in section.cells for s in cell.sentences] if draft else None
+    missing = "Ce dossier n'a pas de brouillon : il est créé une fois le profil validé et la recherche terminée."
+    context = {"draft": draft, "empty": EMPTY}
+    return _render_review(
+        request, "brouillon.html", dossier, "phrase", sentences, phrase, missing, context, search.sources
+    )
+
+
+def _notions(dossier_id: str) -> tuple[list[Notion] | None, int]:
+    """Notions du client comparées aux sources (None : recherche pas terminée), et nombre de sources retenues."""
+    root = app.state.dossiers_root
+    search = graph.read_search_results(dossiers.database_path(root), dossier_id)
+    if not search.complete:
+        return None, 0
+    profile = graph.read_profile(dossiers.database_path(root), dossier_id).profile
+    english = {notion: point["anglais"] for notion, point in dossiers.list_points(root, dossier_id).items()}
+    retained = [source for source, _ in search.ranking]
+    return compare_notions(profile, search.passages, retained, search.others, english), len(retained)
+
+
+def _notion(dossier_id: str, text: str) -> Notion | None:
+    """None si la page est restée ouverte pendant que le profil changeait : il n'y a alors rien à enregistrer."""
+    return next((notion for notion in _notions(dossier_id)[0] or [] if notion.sentence.text == text), None)
+
+
+def _back_to_notion(dossier_id: str, notion: Notion | None) -> RedirectResponse:
+    anchor = f"#{notion.sentence.sentence_id}" if notion else ""
+    return RedirectResponse(f"/consultant/{dossier_id}/differences{anchor}", status_code=303)
+
+
+@app.get("/consultant/{dossier_id}/differences", response_class=HTMLResponse)
+def show_differences(request: Request, dossier_id: str, notion: str | None = None) -> HTMLResponse:
+    """Points de différence possibles (US-13)."""
+    dossier = _sent_dossier_or_404(dossier_id)
+    notions, retained = _notions(dossier_id)
+    sentences = None if notions is None else [item.sentence for item in notions]
+    missing = "Pas encore de comparaison : elle est faite une fois le profil validé et la recherche terminée."
+    points = dossiers.list_points(app.state.dossiers_root, dossier_id)
+    context = {"notions": notions, "retained": retained, "points": points}
+    return _render_review(request, "differences.html", dossier, "notion", sentences, notion, missing, context)
+
+
+@app.post("/consultant/{dossier_id}/differences/anglais")
+def save_english(dossier_id: str, notion: str = Form(), anglais: str = Form("")) -> RedirectResponse:
+    _sent_dossier_or_404(dossier_id)
+    found = _notion(dossier_id, notion)
+    if found:
+        terms = dict.fromkeys(filter(None, (" ".join(term.split()) for term in anglais.split(";"))))
+        dossiers.save_english(app.state.dossiers_root, dossier_id, notion, list(terms))
+    return _back_to_notion(dossier_id, found)
+
+
+@app.post("/consultant/{dossier_id}/differences/choix")
+def save_choice(
+    dossier_id: str, notion: str = Form(), choix: Literal["confirme", "rejete"] = Form()
+) -> RedirectResponse:
+    _sent_dossier_or_404(dossier_id)
+    found = _notion(dossier_id, notion)
+    if found and found.status == "possible":
+        dossiers.save_choice(app.state.dossiers_root, dossier_id, notion, choix)
+    return _back_to_notion(dossier_id, found)
 
 
 @app.post("/consultant/{dossier_id}/analyse")
@@ -249,5 +325,7 @@ def reopen_profile(dossier_id: str) -> RedirectResponse:
     _sent_dossier_or_404(dossier_id)
     database = dossiers.database_path(app.state.dossiers_root)
     if graph.read_profile(database, dossier_id).validated:
+        # En premier : si la suite échoue, il reste au pire une confirmation à refaire.
+        dossiers.ask_choices_again(app.state.dossiers_root, dossier_id)
         graph.reopen_profile(database, dossier_id)
     return RedirectResponse(f"/consultant/{dossier_id}", status_code=303)

@@ -1,0 +1,3 @@
+{# Lien d'un texte à vérifier vers sa source, dans une page qui étend relecture.html. -#}
+<a id="{{ sentence.sentence_id }}" href="{{ request.url.path }}?{{ name }}={{ sentence.sentence_id }}">{{ sentence.text }}</a>
+{%- if not sentence.passage %} <strong>Source introuvable</strong>{% endif -%}
