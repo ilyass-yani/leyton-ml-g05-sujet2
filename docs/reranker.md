@@ -51,6 +51,25 @@ Télécharger ensuite `models/reranker/` sur chaque ordinateur.
 - 10 % des articles pertinents vont dans `dev.jsonl` ; ils ne servent jamais à l'entraînement, même comme négatifs.
 - Versions des jeux et du modèle de départ figées dans les scripts. Les données restent hors du dépôt.
 
+### Corrections des consultants (US-11)
+
+Chaque retrait ou ajout de source est gardé dans la table `corrections` (`record_correction` dans
+`src/app/dossiers.py`, à appeler depuis les actions de US-17). Export, sur l'ordinateur qui a la base :
+
+```bash
+python -m src.training.export_corrections --out data/private/corrections.jsonl
+```
+
+- Une source ajoutée est un texte pertinent, une source retirée un négatif ; seule la dernière décision compte.
+- S'il n'y a que des retraits, les sources les mieux classées et laissées en place servent de textes pertinents. S'il
+  n'y a que des ajouts, les sources hors des 20 premières servent de négatifs. Personne ne les a jugées : signal faible.
+- La requête est celle du profil actuel, même s'il a été modifié après la correction.
+- **Le fichier contient les verrous des clients** : ne pas l'envoyer sur Colab ou Kaggle, sauf dossiers fictifs.
+- Ne pas exporter un dossier qui sert aussi à mesurer (dossier pilote, jeu scellé).
+
+Pour réentraîner, ajouter ces lignes à celles de `train.jsonl`, relancer `finetune` avec un autre `--out`, puis comparer
+l'ancien et le nouveau modèle avec deux `--model` (voir « Mesurer »). Pas encore fait : il faut de vraies corrections.
+
 ## Mesurer
 
 `src/evaluation/compare.py` donne Recall@10, nDCG@10, l'écart avec un intervalle de confiance à 95 % et le temps par
