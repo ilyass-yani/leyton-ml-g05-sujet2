@@ -105,6 +105,9 @@ fait sur le développement est gardé : changer de modèle après avoir vu la me
   ouverte ou une hypothèse en résultat acquis (« les mesures de surface permettent d'estimer… »). C'est l'erreur la plus
   gênante dans un dossier CIR : « aucune alerte » ne veut pas dire « phrase exacte ».
 - Sur les 24 phrases françaises correctes, 4 déclenchent une alerte inutile.
+- Les étiquettes françaises n'ont pas d'annotation humaine. Trois phrases de la mesure se discutent (`p10-1`, `p14-1`,
+  `p14-2`) : elles écrivent au présent une consigne du protocole, comme si c'était fait. Si on les juge non soutenues, la
+  précision passe de 0,81 à 0,86 et le rappel de 0,71 à 0,67.
 - Le jeu français est petit : ses intervalles sont larges, et plusieurs phrases partagent un passage. Il vient de
   dossiers fictifs, pas de vraies reformulations de consultants.
 - SciFact est en anglais et en biomédecine, loin des dossiers CIR.
