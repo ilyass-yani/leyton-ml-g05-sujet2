@@ -48,6 +48,17 @@
 </fieldset>
 {% endmacro %}
 
+{% macro notice(source) %}
+{{ source.title }} — {{ source.provider }}
+{% if source.published %}, {{ source.published }}{% endif %}
+{% if source.doi %} (DOI : {{ source.doi }}){% endif %}
+{% if source.patent_number %}
+<p>Brevet {{ source.patent_number }}.</p>
+{% if source.abstract %}<p>Résumé : {{ source.abstract }}</p>{% endif %}
+{% if source.url %}<a href="{{ source.url }}" rel="noopener noreferrer" target="_blank">Voir sur Espacenet</a>{% endif %}
+{% endif %}
+{% endmacro %}
+
 {% block content %}
 <p><a href="/consultant">Tous les dossiers</a></p>
 <h1>Profil du projet : {{ dossier.client }}</h1>
@@ -112,6 +123,18 @@
 <section aria-labelledby="sources-heading">
   <h2 id="sources-heading">Résultats de recherche</h2>
   <p>{{ search.sources | length }} source(s) normalisée(s) trouvée(s).</p>
+  {% if search.relevant_counts | length > 1 %}
+  <p role="status">
+    Trop peu de sources pertinentes au départ : recherche élargie {{ search.relevant_counts | length - 1 }} fois
+    ({{ search.relevant_counts | join(" → ") }} sources pertinentes).
+  </p>
+  {% endif %}
+  {% if search.too_few %}
+  <p role="status">
+    <strong>Peu de sources pertinentes</strong> : {{ search.relevant_counts | last }} seulement.
+    Vous pouvez rouvrir le profil et compléter les mots-clés, surtout en anglais.
+  </p>
+  {% endif %}
   {% if search.errors %}
   <ul role="alert">
     {% for error in search.errors %}<li>{{ error }}</li>{% endfor %}
@@ -122,20 +145,32 @@
     {% for warning in search.warnings %}<li>{{ warning }}</li>{% endfor %}
   </ul>
   {% endif %}
-  <ul>
-    {% for source in search.sources %}
+  {% if search.ranking %}
+  <h3>Sources retenues, les plus proches du verrou en tête</h3>
+  <p>
+    Classement : {{ "reranker (score de 0 à 1)" if search.ranking_method == "bge" else "BM25 (mots en commun, score sans maximum)" }}.
+    Les scores se comparent entre eux dans cette liste, pas d'un dossier à l'autre.
+  </p>
+  <ol>
+    {% for source, ranked in search.ranking %}
     <li>
-      {{ source.title }} — {{ source.provider }}
-      {% if source.published %}, {{ source.published }}{% endif %}
-      {% if source.doi %} (DOI : {{ source.doi }}){% endif %}
-      {% if source.patent_number %}
-      <p>Brevet {{ source.patent_number }}.</p>
-      {% if source.abstract %}<p>Résumé : {{ source.abstract }}</p>{% endif %}
-      {% if source.url %}<a href="{{ source.url }}" rel="noopener noreferrer" target="_blank">Voir sur Espacenet</a>{% endif %}
-      {% endif %}
+      {{ notice(source) }}
+      <p>
+        <strong>Score : {{ "%.3f" | format(ranked.score) }}</strong>.
+        Passage ({{ ranked.passage.section }}) : <q>{{ ranked.passage.text }}</q>
+      </p>
     </li>
     {% endfor %}
-  </ul>
+  </ol>
+  {% endif %}
+  {% if search.others %}
+  <details {{ "open" if not search.ranking }}>
+    <summary>{{ "Autres sources, moins proches" if search.ranking else "Sources non classées" }} ({{ search.others | length }})</summary>
+    <ul>
+      {% for source in search.others %}<li>{{ notice(source) }}</li>{% endfor %}
+    </ul>
+  </details>
+  {% endif %}
 </section>
 {% endif %}
 {% endif %}

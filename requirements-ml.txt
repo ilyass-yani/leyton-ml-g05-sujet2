@@ -1,0 +1,7 @@
+# Entraînement du reranker (US-10), sur Colab ou Kaggle. L'application et la CI n'en ont pas besoin.
+-r requirements.txt
+huggingface-hub
+onnx
+pyarrow
+torch
+transformers

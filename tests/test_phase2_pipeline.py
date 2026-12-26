@@ -26,7 +26,7 @@ from src.search.collection import collect_candidates
 from src.search.providers import SearchError, SearchResult
 from src.search.prior_art import filter_prior_art
 from src.search.queries import generate_queries
-from src.search.rerank import rank_candidates, tokenize
+from src.search.rerank import rank_candidates, ranking_query, tokenize
 
 
 class StubProvider:
@@ -299,12 +299,12 @@ class Phase2PipelineTests(unittest.TestCase):
             "d1",
         )
         profile = RuleBasedProfileExtractor().extract("d1", ingestion.documents)
-        queries = generate_queries(profile)
+        query = ranking_query(profile, "bm25")
         with tempfile.TemporaryDirectory() as directory:
             collection = collect_candidates(
                 profile, [StubProvider()], cache_dir=directory
             )
-        ranked = rank_candidates(collection.candidates, queries, top_k=20)
+        ranked = rank_candidates(collection.candidates, query, top_k=20)
         report = create_report("d1", "Test report", profile, ranked)
         markdown = render_markdown(report)
 
@@ -323,7 +323,7 @@ class Phase2PipelineTests(unittest.TestCase):
         self.assertEqual(tokenize("Vision industrielle — défauts"), ["vision", "industrielle", "défauts"])
         self.assertEqual(
             [item.candidate.source_id for item in ranked],
-            [item.candidate.source_id for item in rank_candidates(collection.candidates, queries)],
+            [item.candidate.source_id for item in rank_candidates(collection.candidates, query)],
         )
 
     def test_pipeline_runs_offline_for_each_development_dossier(self) -> None:

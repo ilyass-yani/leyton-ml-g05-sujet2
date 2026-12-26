@@ -64,6 +64,7 @@ Options principales :
 ```powershell
 .venv\Scripts\python -m src.run --dossier d2 --provider crossref --reranker bm25 --out reports/generated/d2.md
 .venv\Scripts\python -m src.run --dossier d3 --no-cache
+.venv\Scripts\python -m src.run --dossier d1 --reranker bge   # modèle à installer : docs/reranker.md
 ```
 
 Le client utilise les APIs publiques sans clé lorsque le fournisseur le permet. `OPENALEX_API_KEY`, `SEMANTIC_SCHOLAR_API_KEY` et `CROSSREF_MAILTO` sont facultatives; EPO OPS requiert `EPO_OPS_KEY` et `EPO_OPS_SECRET`. Voir [.env.example](.env.example). Le fichier `.env` n'est pas chargé automatiquement par Python : exportez les variables dans le terminal ou configurez votre environnement. Ne placez jamais de vraie clé dans `.env.example` ou le dépôt.
@@ -76,12 +77,13 @@ Les tests utilisent des fournisseurs simulés, sans réseau ni clé. La CI lance
 (état des cartes). Plan de travail et backlog : `docs/plan/`.
 
 - `docs/cadrage.md`, `docs/glossaire.md`, `docs/architecture.md`
-- `docs/sources.md`, `docs/requetes-recherche.md`, `docs/choix_techniques.md`, `docs/organisation.md`
+- `docs/sources.md`, `docs/requetes-recherche.md`, `docs/reranker.md`, `docs/choix_techniques.md`, `docs/organisation.md`
 - `data/dossiers/dev/` : dossiers fictifs de développement
 - `data/dossiers/holdout/` : brouillon déjà consulté, pas un vrai jeu scellé
 - `src/models.py`, `src/schema.sql` : types partagés et tables de la base
 - `src/graph.py` : étapes d'un dossier dans l'application (LangGraph)
 - `src/ingestion/`, `src/search/`, `src/generation/`, `src/run.py` : pipeline
+- `src/training/` : données et fine-tuning du reranker, sur une machine avec GPU (`requirements-ml.txt`)
 - `src/app/` : application web; `src/evaluation/` : mesures (Recall@k, nDCG@k, bootstrap)
 - `tests/` : tests unitaires hors ligne et tests E2E à fournisseurs simulés
 

@@ -26,7 +26,7 @@ from src.search.providers import (
 )
 from src.search.prior_art import filter_prior_art
 from src.search.queries import generate_queries
-from src.search.rerank import RankedCandidate, rank_candidates
+from src.search.rerank import METHODS, RankedCandidate, get_scorer, rank_candidates, ranking_query
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -67,7 +67,7 @@ def _display_path(path: Path, root: Path) -> str:
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Generate a traceable technical report draft")
     parser.add_argument("--dossier", required=True, choices=tuple(DOSSIERS))
-    parser.add_argument("--reranker", choices=("bm25", "none"), default="bm25")
+    parser.add_argument("--reranker", choices=(*METHODS, "none"), default="bm25")
     parser.add_argument("--no-cache", action="store_true")
     parser.add_argument("--out", type=Path, help="Markdown output file")
     parser.add_argument(
@@ -112,8 +112,10 @@ def run_pipeline(
     """Run ingestion, profile, search, ranking, report, and audit for one dossier."""
     if dossier_id not in DOSSIERS:
         raise ValueError(f"Unknown development dossier: {dossier_id}")
-    if reranker not in {"bm25", "none"}:
+    if reranker not in {*METHODS, "none"}:
         raise ValueError(f"Unknown reranker: {reranker}")
+    # Avant la recherche : un modèle absent doit se voir tout de suite.
+    scorer = None if reranker == "none" else get_scorer(reranker)
     dossier_dir = DOSSIERS[dossier_id]
     cache_path = Path(cache_dir)
     artifact_root = Path(output_root)
@@ -185,8 +187,8 @@ def run_pipeline(
 
     started = time.perf_counter()
     ranked = (
-        rank_candidates(collection.candidates, collection.queries, top_k=20)
-        if reranker == "bm25"
+        rank_candidates(collection.candidates, ranking_query(profile, reranker), scorer=scorer)
+        if scorer
         else [
             RankedCandidate(candidate, 0.0, rank)
             for rank, candidate in enumerate(collection.candidates[:20], start=1)
@@ -197,7 +199,7 @@ def run_pipeline(
         started,
         method=reranker,
         candidates_ranked=len(ranked),
-        top_k=20 if reranker == "bm25" else 0,
+        top_k=20 if scorer else 0,
     )
 
     title = dossier_dir.name.replace("-", " ").title()

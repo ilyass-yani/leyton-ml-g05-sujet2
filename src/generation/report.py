@@ -76,13 +76,20 @@ class TemplateReportWriter:
             title = source.title
             abstract = source.abstract or "[aucun résumé disponible]"
             abstract = _truncate(abstract, 700)
+            why = (
+                f"Score de classement : {item.score:.3f}. Passage le plus proche du verrou : "
+                f"« {item.passage.text} » "
+                if item.passage
+                else ""
+            )
             state_of_art.append(
                 f"- [{item.candidate.source_id}] **{title}** "
                 f"({source.published or 'année inconnue'}; {source.provider}; "
                 f"identifiant : {source.doi or item.candidate.provider_identifier or source.patent_number or 'absent'}). "
                 f"Résumé fourni par la base : {abstract} "
+                f"{why}"
                 "Candidat bibliographique à vérifier; sa pertinence n'est pas "
-                "établie par le seul classement BM25."
+                "établie par le seul classement automatique."
             )
         locks = _claim_list(profile.verrous)
         uncertainties = _claim_list(profile.incertitudes)
