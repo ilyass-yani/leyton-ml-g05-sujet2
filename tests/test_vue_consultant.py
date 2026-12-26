@@ -1,4 +1,5 @@
 import html
+import shutil
 import sqlite3
 import tempfile
 import unittest
@@ -440,6 +441,36 @@ class ConsultantTest(unittest.TestCase):
         self.validate(dossier_id)
         self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
         self.assertIn(profile_link, self.listed("Entreprise Fictive"))
+
+    def test_list_reports_search_errors_and_missing_sources(self) -> None:
+        def provider(name: str, works: bool) -> Mock:
+            found = [SearchResult(name, "Crack detection: fissures", None, (), 2020, None, None)]
+            search = Mock(return_value=found) if works else Mock(side_effect=SearchError("HTTP 503"))
+            mock = Mock(search=search)
+            mock.name = name  # `name` a un sens particulier dans le constructeur de Mock
+            return mock
+
+        errors, no_source = "Erreurs pendant la recherche.", "Aucune source retenue."
+        self.search_patcher.stop()
+        for client, openalex, hal, expected, absent in (
+            ("Sans Erreur", True, True, [], [errors, no_source]),
+            ("Une Panne", True, False, [errors], [no_source]),
+            ("Tout En Panne", False, False, [errors, no_source], []),
+        ):
+            with self.subTest(client):
+                dossier_id = self.send(client=client)
+                self.assertNotIn(no_source, self.listed(client))
+                # Une réponse gardée par le cas précédent cacherait la panne.
+                shutil.rmtree(self.root / "search-cache", ignore_errors=True)
+                providers = [provider("openalex", openalex), provider("hal", hal)]
+                with patch("src.graph._research_providers", return_value=providers):
+                    self.validate(dossier_id)
+                row = self.listed(client)
+                self.assertIn("<td>Brouillon prêt à relire</td>", row)
+                for text in expected:
+                    self.assertEqual(row.count(text), 1)
+                for text in absent:
+                    self.assertNotIn(text, row)
 
     def test_document_text_cannot_inject_html(self) -> None:
         page = self.client.get(
