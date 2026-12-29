@@ -16,6 +16,7 @@
         {%- if not review.profile %}Analyse non faite
         {%- elif not review.validated %}Profil à vérifier
         {%- elif not search.complete %}Recherche non terminée
+        {%- elif search.validated %}Rapport validé
         {%- elif search.draft %}Brouillon prêt à relire
         {#- Dossier cherché avant US-12 : il n'a pas de brouillon. #}
         {%- else %}Profil validé{% endif -%}

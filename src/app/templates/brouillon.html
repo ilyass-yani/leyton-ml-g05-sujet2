@@ -1,10 +1,11 @@
 {% extends "relecture.html" %}
 
-{% block title %}Brouillon : {{ dossier.client }}{% endblock %}
+{% block title %}{{ "Rapport validé" if validated else "Brouillon" }} : {{ dossier.client }}{% endblock %}
 
 {% macro resultat() %}
 {# Reçoit le focus après l'envoi du formulaire, dont l'adresse finit par #resultat. La marge laisse voir la phrase. #}
 <div id="resultat" tabindex="-1" style="scroll-margin-top: 8rem">
+  {% if verified.saved %}<p role="status">Phrase enregistrée dans le rapport.</p>{% endif %}
   {% if verified.status == "alerte" %}
   <p><strong>Alerte</strong> : le passage ne semble pas soutenir cette reformulation. Relisez-le avant d'utiliser la phrase.</p>
   {% elif verified.status == "sans_alerte" %}
@@ -23,10 +24,28 @@
 {% endmacro %}
 
 {% block intro %}
-<h1>Brouillon CIR 2025 : {{ dossier.client }}</h1>
+<h1>{{ "Rapport" if validated else "Brouillon" }} CIR 2025 : {{ dossier.client }}</h1>
+{% if refused is not none %}
+<div role="alert">
+  <p><strong>Rien n'a été enregistré</strong> : le rapport a changé depuis l'ouverture de cette page. Voici sa dernière version.</p>
+  {% if refused %}<p>Votre texte, à recopier si besoin :</p><blockquote>{{ refused }}</blockquote>{% endif %}
+</div>
+{% endif %}
 {% if draft %}
+{% if validated %}
+<p><strong>Rapport validé</strong>{% if dossier.valide_le %} le {{ dossier.valide_le | date_fr }}{% endif %}. Le modifier le remet en brouillon.</p>
+{% else %}
+<form method="post" action="/consultant/{{ dossier.id }}/validation">
+  <input type="hidden" name="version" value="{{ version }}">
+  <p>
+    <strong>Brouillon non validé.</strong>
+    {% if empty_cells %}{{ empty_cells }} case(s) restent à compléter.{% endif %}
+    <button type="submit">Valider le rapport</button>
+  </p>
+</form>
+{% endif %}
 <p><a href="/consultant/{{ dossier.id }}/differences">Points de différence possibles</a></p>
-<p>Extraits à vérifier par le consultant. Choisissez une phrase pour voir d'où elle vient ou pour en vérifier une reformulation.</p>
+<p>Extraits à vérifier par le consultant. Choisissez une phrase pour voir d'où elle vient ou pour la modifier. Un texte repris dans plusieurs rubriques change partout.</p>
 {% endif %}
 {% endblock %}
 
@@ -41,20 +60,41 @@
 {% else %}
 <p>{{ empty }}</p>
 {% endfor %}
+{# Repère de la case : la page y revient après une modification. #}
+<div id="{{ cell.cell_id }}">
+  {% if not cell.sentences %}
+  <details>
+    <summary>Compléter « {{ cell.label }} »</summary>
+    <form method="post" action="{{ page }}/texte" hx-boost="false">
+      <input type="hidden" name="version" value="{{ version }}">
+      <input type="hidden" name="phrase" value="{{ cell.cell_id }}">
+      <textarea name="texte" aria-label="{{ cell.label }}" rows="4" cols="50" required></textarea>
+      <button type="submit">Enregistrer dans le rapport</button>
+    </form>
+  </details>
+  {% endif %}
+</div>
 {% endfor %}
 {% endfor %}
 {% endblock %}
 
 {% block apres_source %}
-<h3>Vérifier une reformulation</h3>
+<h3>Modifier la phrase</h3>
+{% if sentence.original %}<p>Phrase d'origine : <q>{{ sentence.original }}</q></p>{% endif %}
 {# Hors de la zone hx-boost : la page entière change, le résultat s'affiche sous la phrase concernée. #}
-<form method="post" action="{{ request.url.path }}#resultat">
+<form method="post" action="{{ page }}#resultat">
   <input type="hidden" name="phrase" value="{{ sentence.sentence_id }}">
+  <input type="hidden" name="version" value="{{ version }}">
   <p>
-    <label for="reformulation">Phrase reformulée</label><br>
+    <label for="reformulation">Texte de la phrase</label><br>
     <textarea id="reformulation" name="texte" rows="5" cols="50" required>{{ verified.text if verified else sentence.text }}</textarea>
   </p>
-  <p>L'outil la compare au passage exact ci-dessus. Cet essai n'est pas enregistré et ne change pas le rapport.</p>
+  {% if sentence.passage %}
+  <p>Comparer au passage exact ci-dessus n'enregistre rien. Une phrase enregistrée est comparée aussi.</p>
   <button type="submit">Comparer au passage</button>
+  {% endif %}
+  {% set save = page ~ "/texte" %}
+  <button type="submit" formaction="{{ save }}">Enregistrer dans le rapport</button>
+  <button type="submit" formaction="{{ save }}" formnovalidate name="retirer" value="1">Retirer la phrase</button>
 </form>
 {% endblock %}

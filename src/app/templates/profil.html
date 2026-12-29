@@ -78,6 +78,9 @@
 {% else %}
 {% if valide %}
 <p>Profil validé : il servira à la recherche de publications.</p>
+{% if search and search.draft %}
+<p>Rouvrir le profil refait la recherche et le brouillon : vos modifications du rapport et sa validation seront perdues.</p>
+{% endif %}
 <form method="post" action="/consultant/{{ dossier.id }}/profil/rouvrir">
   <button type="submit">Rouvrir pour corriger</button>
 </form>

@@ -386,8 +386,10 @@ class ConsultantTest(unittest.TestCase):
         for dossier_id in (draft, "0" * 32):
             for page in ("", "/brouillon", "/differences"):
                 self.assertEqual(self.client.get(f"/consultant/{dossier_id}{page}").status_code, 404)
-            for action in ("analyse", "profil", "profil/rouvrir", "differences/anglais", "differences/choix"):
-                form = {"notion": "fissures", "choix": "confirme"}
+            for action in (
+                "analyse", "profil", "profil/rouvrir", "differences/anglais", "differences/choix", "brouillon/texte", "validation",
+            ):
+                form = {"notion": "fissures", "choix": "confirme", "phrase": "verrou-verrous-1"}
                 response = self.client.post(f"/consultant/{dossier_id}/{action}", data=form)
                 self.assertEqual(response.status_code, 404)
 
@@ -710,6 +712,110 @@ class ConsultantTest(unittest.TestCase):
             )
         self.assertNotIn("<script>alert", response.text)
         self.assertEqual(response.text.count("&lt;script&gt;alert(1)"), 2)
+
+    def version(self, dossier_id: str) -> str:
+        """Version du rapport, telle que la page ouverte l'envoie."""
+        return re.search(r'name="version" value="([^"]+)"', self.page(dossier_id, "/brouillon")).group(1)
+
+    def edit(self, dossier_id: str, phrase: str, text: str = "", version: str | None = None, **form):
+        with patch("src.app.main.check", return_value="alerte"):
+            return self.client.post(
+                f"/consultant/{dossier_id}/brouillon/texte",
+                data={"phrase": phrase, "texte": text, "version": version or self.version(dossier_id)} | form,
+            )
+
+    def confirm_report(self, dossier_id: str, version: str | None = None):
+        return self.client.post(
+            f"/consultant/{dossier_id}/validation", data={"version": version or self.version(dossier_id)}
+        )
+
+    def test_edited_sentence_is_saved_marked_and_compared_to_its_passage(self) -> None:
+        dossier_id = self.sent_with_sources()
+        response = self.edit(dossier_id, "verrou-verrous-1", "  Le bruit  ne masque rien. ")
+        self.assertEqual(response.status_code, 200)
+        page = html.unescape(response.text)
+        self.assertIn("Phrase enregistrée dans le rapport.", page)
+        self.assertIn("<strong>Alerte</strong>", page)
+        # Le passage d'origine reste affiché, avec l'extrait que la phrase remplace.
+        self.assertIn(f"<mark>{LOCK}</mark>", page)
+        self.assertIn(f"Phrase d'origine : <q>{LOCK}</q>", page)
+        page = self.page(dossier_id, "/brouillon")
+        # Aussi dans le résumé, qui reprend le premier verrou.
+        self.assertEqual(page.count(">Le bruit ne masque rien.</a> (modifié par le consultant)"), 2)
+        self.assertNotIn(f">{LOCK}</a>", page)
+
+        self.edit(dossier_id, "verrou-verrous-1", LOCK)
+        page = self.page(dossier_id, "/brouillon")
+        self.assertEqual(page.count(f">{LOCK}</a>"), 2)
+        self.assertNotIn("modifié par le consultant", page)
+
+    def test_empty_cell_is_filled_without_any_source(self) -> None:
+        dossier_id = self.sent_with_sources()
+        self.assertEqual(self.edit(dossier_id, "resume-transfert", "Transférable au bâtiment.").status_code, 200)
+        page = self.page(dossier_id, "/brouillon")
+        self.assertIn(">Transférable au bâtiment.</a> (saisi par le consultant)", page)
+        self.assertNotIn("Source introuvable", page)
+        panel = self.source_panel(dossier_id, "Transférable au bâtiment.")
+        self.assertIn("il n'a pas de source", panel)
+        self.assertNotIn("<mark>", panel)
+        self.assertNotIn("Comparer au passage", panel)
+
+    def test_removed_sentence_leaves_an_empty_cell(self) -> None:
+        dossier_id = self.sent_with_sources()
+        self.assertEqual(self.edit(dossier_id, "verrou-verrous-1", retirer="1").status_code, 200)
+        self.assertNotIn(LOCK, self.page(dossier_id, "/brouillon"))
+        self.assertIn('id="verrou-verrous"', self.page(dossier_id, "/brouillon"))
+
+    def test_blank_text_never_removes_a_sentence(self) -> None:
+        dossier_id = self.sent_with_sources()
+        self.assertEqual(self.edit(dossier_id, "verrou-verrous-1", "  ").status_code, 200)
+        self.assertIn(LOCK, self.page(dossier_id, "/brouillon"))
+
+    def test_report_is_only_validated_on_request_and_an_edit_cancels_it(self) -> None:
+        dossier_id = self.sent_with_sources()
+        self.assertIn("Brouillon non validé.", self.page(dossier_id, "/brouillon"))
+        self.assertIn("<td>Brouillon prêt à relire</td>", self.listed("Entreprise Fictive"))
+        self.assertEqual(self.confirm_report(dossier_id).status_code, 200)
+        page = self.page(dossier_id, "/brouillon")
+        self.assertRegex(page, r"<strong>Rapport validé</strong> le \d\d/\d\d/\d{4}")
+        self.assertNotIn("Valider le rapport", page)
+        self.assertIn("<td>Rapport validé</td>", self.listed("Entreprise Fictive"))
+        # Le texte enregistré n'a pas changé : la validation reste.
+        self.edit(dossier_id, "verrou-verrous-1", LOCK)
+        self.assertIn("<td>Rapport validé</td>", self.listed("Entreprise Fictive"))
+
+        self.edit(dossier_id, "verrou-verrous-1", "Autre verrou.")
+        self.assertIn("Brouillon non validé.", self.page(dossier_id, "/brouillon"))
+        self.assertIsNone(dossiers.get_dossier(self.root, dossier_id)["valide_le"])
+        self.confirm_report(dossier_id)
+        self.assertIn("<td>Rapport validé</td>", self.listed("Entreprise Fictive"))
+
+    def test_outdated_page_changes_nothing_and_keeps_the_typed_text(self) -> None:
+        dossier_id = self.sent_with_sources()
+        old = self.version(dossier_id)
+        self.edit(dossier_id, "verrou-verrous-1", "Première correction.")
+        attack = "<script>alert(1)</script>"
+        for response in (
+            self.edit(dossier_id, "verrou-verrous-1", attack, version=old),
+            self.confirm_report(dossier_id, version=old),
+        ):
+            self.assertEqual(response.status_code, 409)
+            self.assertIn("Rien n'a été enregistré", response.text)
+            self.assertIn("Première correction.", response.text)
+            self.assertNotIn(attack, response.text)
+            # Les liens et formulaires de cette page de refus restent ceux du brouillon.
+            self.assertIn(f'href="/consultant/{dossier_id}/brouillon?phrase=', response.text)
+            self.assertNotIn("/texte/texte", response.text)
+        self.assertIn("&lt;script&gt;", self.edit(dossier_id, "verrou-verrous-1", attack, version=old).text)
+        self.assertFalse(graph.read_search_results(dossiers.database_path(self.root), dossier_id).validated)
+
+    def test_unknown_place_in_the_report_is_refused(self) -> None:
+        dossier_id = self.sent_with_sources()
+        before = self.version(dossier_id)
+        for phrase in ("verrou-verrous-9", "verrou-verrous-0", "verrou-verrous-x", "verrou-inconnu", "x", "verrou-art-²"):
+            with self.subTest(phrase):
+                self.assertEqual(self.edit(dossier_id, phrase, "Texte.").status_code, 409)
+        self.assertEqual(self.version(dossier_id), before)
 
     def test_draft_page_says_when_there_is_no_draft(self) -> None:
         dossier_id = self.send()

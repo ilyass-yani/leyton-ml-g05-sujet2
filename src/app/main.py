@@ -7,6 +7,7 @@ from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
 from typing import Literal
+from urllib.parse import quote
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
@@ -205,13 +206,15 @@ def _render_review(
         error = missing
     elif chosen is not None and sentence is None:
         error = f"{name.capitalize()} introuvable : cette page a changé depuis son ouverture."
-    elif sentence and sentence.passage is None:
+    elif sentence and sentence.passage is None and sentence.needs_source:
         error = (
             f"Source introuvable : le passage {sentence.passage_id} n'existe pas ou ne contient pas cette {name}. "
             "Ne l'utilisez pas sans la vérifier dans le document."
         )
     context |= {
         "dossier": dossier,
+        # Pas l'adresse de la requête : un refus s'affiche en réponse à un formulaire envoyé ailleurs.
+        "page": f"/consultant/{dossier['id']}/{Path(template).stem}",
         "name": name,
         "ready": sentences is not None,
         "error": error,
@@ -222,8 +225,19 @@ def _render_review(
     return templates.TemplateResponse(request, template, context, status_code=404 if error else 200)
 
 
-def _render_draft(request: Request, dossier_id: str, phrase: str | None, rewritten: str = "") -> HTMLResponse:
-    """Page du brouillon ; `rewritten` : reformulation de `phrase` à comparer à son passage (US-14)."""
+def _render_draft(
+    request: Request,
+    dossier_id: str,
+    phrase: str | None,
+    rewritten: str = "",
+    saved: bool = False,
+    refused: str | None = None,
+) -> HTMLResponse:
+    """Page du brouillon ; `rewritten` : reformulation de `phrase` à comparer à son passage (US-14).
+
+    `saved` : `phrase` vient d'être enregistrée, elle est comparée de la même façon.
+    `refused` : texte qui n'a pas pu être enregistré, réaffiché pour ne pas le perdre.
+    """
     dossier = _sent_dossier_or_404(dossier_id)
     search = graph.read_search_results(dossiers.database_path(app.state.dossiers_root), dossier_id)
     draft = search.draft if search.complete else None
@@ -231,23 +245,73 @@ def _render_draft(request: Request, dossier_id: str, phrase: str | None, rewritt
     missing = "Ce dossier n'a pas de brouillon : il est créé une fois le profil validé et la recherche terminée."
     sentence = next((s for s in sentences or [] if s.sentence_id == phrase), None)
     verified = None
+    if saved and sentence:
+        rewritten = sentence.text
     if rewritten and sentence and sentence.passage:
-        verified = {"text": rewritten, "status": check(sentence.passage.text, sentence.text, rewritten)}
-    context = {"draft": draft, "empty": EMPTY, "chosen": phrase, "verified": verified}
-    return _render_review(
+        verified = {"text": rewritten, "status": check(sentence.passage.text, sentence.quote, rewritten), "saved": saved}
+    context = {
+        "draft": draft,
+        "empty": EMPTY,
+        "empty_cells": sum(not cell.sentences for section in draft or [] for cell in section.cells),
+        "chosen": phrase,
+        "verified": verified,
+        "validated": search.validated,
+        "version": search.version,
+        "refused": refused,
+    }
+    response = _render_review(
         request, "brouillon.html", dossier, "phrase", sentences, phrase, missing, context, search.sources
     )
+    if refused is not None:
+        response.status_code = 409
+    return response
 
 
 @app.get("/consultant/{dossier_id}/brouillon", response_class=HTMLResponse)
-def show_draft(request: Request, dossier_id: str, phrase: str | None = None) -> HTMLResponse:
-    return _render_draft(request, dossier_id, phrase)
+def show_draft(
+    request: Request, dossier_id: str, phrase: str | None = None, enregistre: bool = False
+) -> HTMLResponse:
+    return _render_draft(request, dossier_id, phrase, saved=enregistre)
 
 
 @app.post("/consultant/{dossier_id}/brouillon", response_class=HTMLResponse)
 def verify_rewriting(request: Request, dossier_id: str, phrase: str = Form(), texte: str = Form("")) -> HTMLResponse:
-    """Compare une reformulation à son passage, sans l'enregistrer : modifier le rapport relève d'US-18."""
+    """Compare une reformulation à son passage, sans l'enregistrer."""
     return _render_draft(request, dossier_id, phrase, texte.strip())
+
+
+@app.post("/consultant/{dossier_id}/brouillon/texte")
+def edit_draft(
+    request: Request,
+    dossier_id: str,
+    version: str = Form(""),
+    phrase: str = Form(),
+    texte: str = Form(""),
+    retirer: bool = Form(False),
+):
+    """Enregistre le texte d'une phrase, ou d'une case vide, dans le rapport (US-18)."""
+    _sent_dossier_or_404(dossier_id)
+    page = f"/consultant/{dossier_id}/brouillon"
+    text = "" if retirer else " ".join(texte.split())
+    if not text and not retirer:
+        return RedirectResponse(page, status_code=303)
+    if not dossiers.edit_report(app.state.dossiers_root, dossier_id, version, phrase, text):
+        return _render_draft(request, dossier_id, None, refused=text)
+    target = quote(phrase)
+    if retirer:
+        return RedirectResponse(f"{page}#{target.rpartition('-')[0]}", status_code=303)
+    if target.count("-") == 1:  # une case vide : son texte est maintenant sa première phrase
+        return RedirectResponse(f"{page}#{target}-1", status_code=303)
+    return RedirectResponse(f"{page}?phrase={target}&enregistre=1#{target}", status_code=303)
+
+
+@app.post("/consultant/{dossier_id}/validation")
+def validate_report(request: Request, dossier_id: str, version: str = Form("")):
+    """Validation explicite du rapport par le consultant (US-18)."""
+    _sent_dossier_or_404(dossier_id)
+    if not dossiers.validate_report(app.state.dossiers_root, dossier_id, version):
+        return _render_draft(request, dossier_id, None, refused="")
+    return RedirectResponse(f"/consultant/{dossier_id}/brouillon", status_code=303)
 
 
 def _notions(dossier_id: str) -> tuple[list[Notion] | None, int]:

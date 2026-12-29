@@ -22,9 +22,10 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
-from src.generation.cir import DraftSection, build_draft, extract
+from src.generation.cir import DraftSection, build_draft, edit_cells, extract
 from src.ingestion import RuleBasedProfileExtractor, ingest_file
 from src.models import (
+    ConsultantText,
     DateClaim,
     DossierState,
     EvidenceClaim,
@@ -61,7 +62,9 @@ LOGGER = logging.getLogger(__name__)
 
 # Seuls types de src/models.py que LangGraph a le droit de relire : à compléter quand l'état en contient d'autres.
 _SERDE = JsonPlusSerializer(
-    allowed_msgpack_modules=[ProjectProfile, EvidenceClaim, DateClaim, PassageRef, Source, RankedSource, Passage, ReportSentence]
+    allowed_msgpack_modules=[
+        ProjectProfile, EvidenceClaim, DateClaim, PassageRef, Source, RankedSource, Passage, ReportSentence, ConsultantText
+    ]
 )
 
 
@@ -301,6 +304,24 @@ def _wait_again(graph: CompiledStateGraph, database: Path, dossier_id: str, valu
     """Enregistre `values` et remet le rapport en attente de validation, sans refaire la recherche."""
     config = graph.update_state(_config(dossier_id), {**values, "step": "rapport_pret"}, as_node="classer_sources")
     graph.invoke(None, config, context={"documents": [], "database": database})
+
+
+def edit_report(database: Path, dossier_id: str, version: str, target: str, text: str) -> bool:
+    """Modifie une phrase ou une case (voir `edit_cells`) ; un rapport validé redevient un brouillon.
+
+    Renvoie False, sans rien changer, si `version` n'est plus la dernière ou si `target` n'existe pas.
+    """
+    review = read_search_results(database, dossier_id)
+    if not review.complete or review.draft is None or version != review.version:
+        return False
+    with _open(database) as graph:
+        report = graph.get_state(_config(dossier_id)).values["report"]
+        edited = edit_cells(report, target, text)
+        if edited is None:
+            return False
+        if edited != report:
+            _wait_again(graph, database, dossier_id, {"report": edited})
+    return True
 
 
 def validate_report(database: Path, dossier_id: str, version: str) -> bool:

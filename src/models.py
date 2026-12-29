@@ -133,6 +133,14 @@ class ReportSentence(StrictModel):
     passage_id: str = Field(min_length=1)
 
 
+class ConsultantText(StrictModel):
+    """Texte du rapport écrit par le consultant (US-18), jamais présenté comme un extrait."""
+
+    text: str = Field(min_length=1)
+    # Phrase extraite que ce texte remplace ; None s'il remplit une case vide.
+    original: ReportSentence | None = None
+
+
 Step = Literal["depose", "analyse", "sources_trouvees", "rapport_pret", "valide"]
 
 
@@ -153,4 +161,4 @@ class DossierState(TypedDict, total=False):
     # Sources pertinentes après la première recherche, puis après chaque relance (US-09).
     relevant_counts: list[int]
     # Rubrique de la trame -> phrases ; liste vide = « à compléter par le consultant ».
-    report: dict[str, list[ReportSentence]]
+    report: dict[str, list[ReportSentence | ConsultantText]]

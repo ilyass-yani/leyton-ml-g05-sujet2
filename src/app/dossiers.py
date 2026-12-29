@@ -279,6 +279,16 @@ def validate_report(root: Path, dossier_id: str, version: str) -> bool:
     return True
 
 
+def edit_report(root: Path, dossier_id: str, version: str, target: str, text: str) -> bool:
+    """Modifie le rapport ; False si `version` n'est plus la dernière. Une validation est alors à refaire (US-18)."""
+    if not graph.edit_report(database_path(root), dossier_id, version, target, text):
+        return False
+    if not graph.read_search_results(database_path(root), dossier_id).validated:
+        with _database(root) as db:
+            db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
+    return True
+
+
 def reopen_profile(root: Path, dossier_id: str) -> None:
     """Rouvre un profil validé : les confirmations et la validation du rapport sont à refaire."""
     # En premier : si la suite échoue, il reste au pire une confirmation à refaire.

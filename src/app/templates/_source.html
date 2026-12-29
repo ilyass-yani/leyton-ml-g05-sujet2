@@ -1,6 +1,6 @@
 {# Origine de `sentence` : un document client, ou `source` (publication ou brevet). #}
 {% set passage = sentence.passage %}
-{% set before, exact, after = passage.text.partition(sentence.text) %}
+{% set before, exact, after = passage.text.partition(sentence.quote) %}
 {% if passage.origin == "document" %}
 <h3>Document du client</h3>
 <p>

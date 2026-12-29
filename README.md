@@ -49,6 +49,7 @@ La vue consultant (http://127.0.0.1:8000/consultant) liste les dossiers envoyés
 - **Profil à vérifier** : le profil attend la correction et la validation du consultant.
 - **Recherche non terminée** : la recherche est en cours, ou elle s'est arrêtée; dans ce second cas, rouvrir puis revalider le profil.
 - **Brouillon prêt à relire** : le brouillon CIR est généré.
+- **Rapport validé** : le consultant a validé le rapport; le modifier le remet en brouillon.
 - **Profil validé** : ancien dossier, recherché avant l'ajout du brouillon.
 
 La colonne « Remarques » signale les erreurs pendant la recherche et l'absence de source retenue.
@@ -115,6 +116,16 @@ Les exports Markdown et Word, produits par la ligne de commande, suivent la [mê
 Les extraits des documents Word du client ne sont pas encore cités, faute de numéro de page.
 Les cases sans preuve paginée du client ou sans source retenue restent à compléter.
 
+### Modifier puis valider le rapport
+
+Dans cette page, le consultant modifie ou retire la phrase choisie, et complète les cases vides. Une phrase
+modifiée garde sa source et est marquée « modifié par le consultant »; un texte ajouté est marqué « saisi par le
+consultant », sans source. Les exports ne les présentent jamais comme des citations.
+
+Le dossier attend ensuite un clic sur **Valider le rapport** : rien d'autre ne le marque « validé ». Modifier un
+rapport validé le remet en brouillon. Si le rapport a changé depuis l'ouverture de la page, l'enregistrement et la
+validation sont refusés, et le texte saisi est réaffiché.
+
 ## Points de différence possibles
 
 La page `/consultant/<dossier>/differences`, ouverte depuis le brouillon ou le profil, compare les mots-clés
@@ -131,14 +142,14 @@ chose autrement; il signale aussi les notions présentes dans des sources trouv�
 
 ## Alerte sur une phrase reformulée
 
-Dans la page du brouillon, le consultant peut essayer une reformulation de la phrase choisie. L'outil la compare au
-passage d'origine et affiche le résultat sous la phrase :
+Dans la page du brouillon, le consultant peut essayer une reformulation de la phrase choisie, ou l'enregistrer.
+L'outil la compare au passage d'origine et affiche le résultat sous la phrase :
 
 - **Alerte** : le passage ne semble pas soutenir la reformulation;
 - **Aucune alerte** : à relire quand même, l'outil peut se tromper;
 - **Vérification non faite** : le modèle n'est pas installé, est en panne, ou le texte est trop long.
 
-L'essai n'est pas enregistré et ne change pas le rapport. Le modèle tourne sur CPU et reste hors de Git :
+« Comparer au passage » n'enregistre rien. Le modèle tourne sur CPU et reste hors de Git :
 installation, mesures et licences dans [docs/alerte.md](docs/alerte.md). Sur 48 phrases françaises, environ 8 alertes
 sur 10 sont justifiées et 7 erreurs sur 10 sont signalées; ce petit jeu reste à relire par un membre.
 
