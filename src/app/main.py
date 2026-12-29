@@ -341,7 +341,5 @@ def reopen_profile(dossier_id: str) -> RedirectResponse:
     _sent_dossier_or_404(dossier_id)
     database = dossiers.database_path(app.state.dossiers_root)
     if graph.read_profile(database, dossier_id).validated:
-        # En premier : si la suite échoue, il reste au pire une confirmation à refaire.
-        dossiers.ask_choices_again(app.state.dossiers_root, dossier_id)
-        graph.reopen_profile(database, dossier_id)
+        dossiers.reopen_profile(app.state.dossiers_root, dossier_id)
     return RedirectResponse(f"/consultant/{dossier_id}", status_code=303)

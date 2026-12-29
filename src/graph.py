@@ -1,4 +1,6 @@
-"""Graphe LangGraph d'un dossier : analyse des documents, puis pause jusqu'à la validation du profil (US-04).
+"""Graphe LangGraph d'un dossier : analyse, recherche et brouillon, avec deux pauses pour le consultant.
+
+Le graphe attend la validation du profil (US-04), puis celle du rapport (US-18).
 
 L'état est sauvegardé dans la base de l'application : la pause survit à un redémarrage du serveur.
 """
@@ -87,6 +89,8 @@ class SearchReview(NamedTuple):
     ranking_method: str
     draft: list[DraftSection] | None = None
     passages: Sequence[Passage] = ()  # ceux des documents du client
+    validated: bool = False  # rapport validé par le consultant
+    version: str = ""  # change à chaque modification du dossier : dit si une page ouverte est à jour
 
 
 def _research_providers() -> list[SearchProvider]:
@@ -110,6 +114,11 @@ def _analyze(state: DossierState, runtime: Runtime[Context]) -> DossierState:
 
 def _wait_for_consultant(state: DossierState) -> DossierState:
     return {"profile": interrupt("profil à valider")}
+
+
+def _wait_for_report_validation(state: DossierState) -> DossierState:
+    interrupt("rapport à valider")
+    return {"step": "valide"}
 
 
 def _search_sources(
@@ -208,10 +217,12 @@ _BUILDER.add_node("analyser", _analyze)
 _BUILDER.add_node("valider_profil", _wait_for_consultant)
 _BUILDER.add_node("chercher_sources", _search_sources)
 _BUILDER.add_node("classer_sources", _rank_sources)
+_BUILDER.add_node("valider_rapport", _wait_for_report_validation)
 _BUILDER.add_edge(START, "analyser")
 _BUILDER.add_edge("analyser", "valider_profil")
 _BUILDER.add_edge("valider_profil", "chercher_sources")
-_BUILDER.add_edge("classer_sources", END)
+_BUILDER.add_edge("classer_sources", "valider_rapport")
+_BUILDER.add_edge("valider_rapport", END)
 
 
 @contextmanager
@@ -247,7 +258,9 @@ def read_search_results(database: Path, dossier_id: str) -> SearchReview:
     ranked_ids = {item.source_id for _, item in ranking}
     return SearchReview(
         # Entre deux relances ou avant le classement, les résultats sont encore partiels.
-        state.values.get("step") in {"sources_trouvees", "rapport_pret"} and not state.next,
+        # Sans pause : rapport validé, ou dossier cherché avant US-18.
+        state.values.get("step") in {"sources_trouvees", "rapport_pret", "valide"}
+        and state.next in {(), ("valider_rapport",)},
         sources,
         state.values.get("search_errors", []),
         state.values.get("source_warnings", []),
@@ -258,6 +271,8 @@ def read_search_results(database: Path, dossier_id: str) -> SearchReview:
         state.values.get("ranking_method", ""),
         build_draft(state.values["report"], passages, sources) if state.values.get("report") else None,
         passages,
+        state.values.get("step") == "valide",
+        state.config["configurable"].get("checkpoint_id", ""),
     )
 
 
@@ -280,6 +295,28 @@ def validate_profile(database: Path, dossier_id: str, profile: ProjectProfile) -
             _config(dossier_id),
             context={"documents": [], "database": database},
         )
+
+
+def _wait_again(graph: CompiledStateGraph, database: Path, dossier_id: str, values: DossierState) -> None:
+    """Enregistre `values` et remet le rapport en attente de validation, sans refaire la recherche."""
+    config = graph.update_state(_config(dossier_id), {**values, "step": "rapport_pret"}, as_node="classer_sources")
+    graph.invoke(None, config, context={"documents": [], "database": database})
+
+
+def validate_report(database: Path, dossier_id: str, version: str) -> bool:
+    """Reprend le graphe : le rapport est validé.
+
+    Renvoie False, sans rien changer, s'il n'y a pas de rapport à valider ou si `version`, celle que le
+    consultant a sous les yeux, n'est plus la dernière.
+    """
+    review = read_search_results(database, dossier_id)
+    if not review.complete or review.draft is None or review.validated or version != review.version:
+        return False
+    with _open(database) as graph:
+        if not graph.get_state(_config(dossier_id)).next:  # dossier cherché avant US-18 : pas encore de pause
+            _wait_again(graph, database, dossier_id, {})
+        graph.invoke(Command(resume=True), _config(dossier_id), context={"documents": [], "database": database})
+    return True
 
 
 def reopen_profile(database: Path, dossier_id: str) -> None:

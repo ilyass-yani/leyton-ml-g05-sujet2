@@ -270,6 +270,24 @@ def ask_choices_again(root: Path, dossier_id: str) -> None:
         )
 
 
+def validate_report(root: Path, dossier_id: str, version: str) -> bool:
+    """Valide le rapport et garde la date ; False si `version` n'est plus celle à valider (US-18)."""
+    if not graph.validate_report(database_path(root), dossier_id, version):
+        return False
+    with _database(root) as db:
+        db.execute("UPDATE dossiers SET valide_le = ? WHERE id = ?", (_now(), dossier_id))
+    return True
+
+
+def reopen_profile(root: Path, dossier_id: str) -> None:
+    """Rouvre un profil validé : les confirmations et la validation du rapport sont à refaire."""
+    # En premier : si la suite échoue, il reste au pire une confirmation à refaire.
+    ask_choices_again(root, dossier_id)
+    with _database(root) as db:
+        db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
+    graph.reopen_profile(database_path(root), dossier_id)
+
+
 def analyze_dossier(root: Path, dossier_id: str) -> str | None:
     """Analyse un dossier envoyé. Renvoie None si son profil est prêt, sinon le message d'échec."""
     documents = [root / dossier_id / "documents" / d["nom"] for d in list_documents(root, dossier_id)]
