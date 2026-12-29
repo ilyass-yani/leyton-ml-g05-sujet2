@@ -262,7 +262,7 @@ def save_choice(root: Path, dossier_id: str, notion: str, choice: Literal["confi
 
 
 def ask_choices_again(root: Path, dossier_id: str) -> None:
-    """Le profil est rouvert, les sources vont changer : une confirmation est à refaire, un rejet reste."""
+    """Les sources retenues changent (profil rouvert, ancienne version restaurée) : une confirmation est à refaire, un rejet reste."""
     with _database(root) as db:
         db.execute(
             "UPDATE points_difference SET choix = 'a_reconfirmer' WHERE dossier_id = ? AND choix = 'confirme'",
@@ -286,6 +286,19 @@ def edit_report(root: Path, dossier_id: str, version: str, target: str, text: st
     if not graph.read_search_results(database_path(root), dossier_id).validated:
         with _database(root) as db:
             db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
+    return True
+
+
+def restore_version(root: Path, dossier_id: str, version: str, restored: str) -> bool:
+    """Restaure une ancienne version du rapport (US-19) ; elle est à valider, même si elle l'avait été."""
+    database = database_path(root)
+    before = graph.read_search_results(database, dossier_id).ranking
+    if not graph.restore_version(database, dossier_id, version, restored):
+        return False
+    if graph.read_search_results(database, dossier_id).ranking != before:
+        ask_choices_again(root, dossier_id)
+    with _database(root) as db:
+        db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
     return True
 
 

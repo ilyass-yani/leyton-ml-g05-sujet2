@@ -18,5 +18,6 @@
 | 2026-12-26 | Claude Code | OY | US-14 : vérification d'une phrase reformulée, scripts d'entraînement et de mesure, 80 phrases françaises et leurs étiquettes, écran, tests et documentation | Consigne et critères donnés par OY, réalisation déléguée sans validation intermédiaire ; tests hors ligne et mesures exécutés ; relecture humaine du code et des étiquettes françaises à faire |
 | 2026-12-26 | Claude Code | OY | US-14 : relecture des 80 phrases françaises écrites par la même IA, deux types corrigés | Aucune annotation humaine : à faire par un membre |
 | 2026-12-29 | Claude Code | GJD | US-18 : pause du graphe jusqu'à la validation du rapport, édition du texte dans la page du brouillon, tests et documentation | Critères et tâches donnés par GJD ; tests hors ligne exécutés ; relecture humaine du code à faire |
+| 2026-12-29 | Claude Code | GJD | US-19 : versions et restauration du rapport par le checkpointer LangGraph, tests et suivi | Critères et tâches donnés par GJD ; tests hors ligne exécutés ; relecture humaine du code à faire |
 
 Aucune donnée réelle de client n'a été fournie volontairement pour créer les exemples. Les scénarios sont fictifs et leurs valeurs ne doivent pas être présentées comme des résultats de recherche réels. Les membres doivent renseigner leur nom et confirmer les vérifications avant de déclarer ces entrées validées.

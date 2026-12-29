@@ -96,6 +96,16 @@ class SearchReview(NamedTuple):
     version: str = ""  # change à chaque modification du dossier : dit si une page ouverte est à jour
 
 
+class ReportVersion(NamedTuple):
+    """Version du rapport (US-19) : un point de sauvegarde de LangGraph où le rapport a changé."""
+
+    version: str
+    number: int  # 1 : la plus ancienne ; ne change jamais, rien n'est effacé
+    created_at: str  # ISO 8601 UTC
+    change: str
+    validated: bool
+
+
 def _research_providers() -> list[SearchProvider]:
     providers: list[SearchProvider] = [
         OpenAlexProvider(),
@@ -121,7 +131,7 @@ def _wait_for_consultant(state: DossierState) -> DossierState:
 
 def _wait_for_report_validation(state: DossierState) -> DossierState:
     interrupt("rapport à valider")
-    return {"step": "valide"}
+    return {"step": "valide", "report_change": "Rapport validé"}
 
 
 def _search_sources(
@@ -200,6 +210,7 @@ def _rank_sources(state: DossierState) -> DossierState:
             "ranking": justify(query, ordered[:TOP_K], scorer),
             "ranking_method": method,
             "step": "rapport_pret",
+            "report_change": "Brouillon généré",
             "report": extract(profile, state.get("passages", []), [s for s, _ in ordered[:TOP_K]], scorer),
         }
 
@@ -238,8 +249,8 @@ def _open(database: Path) -> Iterator[CompiledStateGraph]:
         db.close()
 
 
-def _config(dossier_id: str) -> dict:
-    return {"configurable": {"thread_id": dossier_id}}
+def _config(dossier_id: str, version: str | None = None) -> dict:
+    return {"configurable": {"thread_id": dossier_id} | ({"checkpoint_id": version} if version else {})}
 
 
 def read_profile(database: Path, dossier_id: str) -> ProfileReview:
@@ -249,9 +260,10 @@ def read_profile(database: Path, dossier_id: str) -> ProfileReview:
     return ProfileReview(profile, profile is not None and "valider_profil" not in state.next)
 
 
-def read_search_results(database: Path, dossier_id: str) -> SearchReview:
+def read_search_results(database: Path, dossier_id: str, version: str | None = None) -> SearchReview:
+    """État actuel, ou celui d'une ancienne `version` donnée par `list_versions`."""
     with _open(database) as graph:
-        state = graph.get_state(_config(dossier_id))
+        state = graph.get_state(_config(dossier_id, version))
     counts = state.values.get("relevant_counts", [])
     sources = state.values.get("sources", [])
     passages = state.values.get("passages", [])
@@ -320,7 +332,50 @@ def edit_report(database: Path, dossier_id: str, version: str, target: str, text
         if edited is None:
             return False
         if edited != report:
-            _wait_again(graph, database, dossier_id, {"report": edited})
+            before, after = (sum(map(len, cells.values())) for cells in (report, edited))
+            change = "Phrase modifiée" if before == after else "Phrase retirée" if after < before else "Case complétée"
+            _wait_again(graph, database, dossier_id, {"report": edited, "report_change": change})
+    return True
+
+
+def list_versions(database: Path, dossier_id: str) -> list[ReportVersion]:
+    """Versions du rapport, la plus récente d'abord : brouillons générés, corrections, validations, restaurations."""
+    with _open(database) as graph:
+        states = [
+            state
+            for state in graph.get_state_history(_config(dossier_id))
+            if state.values.get("step") in {"rapport_pret", "valide"} and state.values.get("report")
+        ]
+    return [
+        ReportVersion(
+            state.config["configurable"]["checkpoint_id"],
+            number,
+            state.created_at,
+            # Absent des rapports enregistrés avant US-19.
+            state.values.get("report_change", "Brouillon généré"),
+            state.values["step"] == "valide",
+        )
+        for number, state in zip(range(len(states), 0, -1), states, strict=True)
+    ]
+
+
+def restore_version(database: Path, dossier_id: str, version: str, restored: str) -> bool:
+    """Crée une version, à valider, identique à `restored` : profil, sources et rapport restent cohérents.
+
+    Renvoie False, sans rien changer, si `version` n'est plus la dernière, si `restored` n'est pas une
+    ancienne version, ou si une recherche est en cours.
+    """
+    found = next((item for item in list_versions(database, dossier_id) if item.version == restored), None)
+    if found is None or restored == version:
+        return False
+    with _open(database) as graph:
+        current = graph.get_state(_config(dossier_id))
+        if current.config["configurable"]["checkpoint_id"] != version or current.next not in {
+            (), ("valider_rapport",), ("valider_profil",)
+        }:
+            return False
+        values = graph.get_state(_config(dossier_id, restored)).values
+        _wait_again(graph, database, dossier_id, {**values, "report_change": f"Version {found.number} restaurée"})
     return True
 
 

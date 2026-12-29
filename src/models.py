@@ -162,3 +162,5 @@ class DossierState(TypedDict, total=False):
     relevant_counts: list[int]
     # Rubrique de la trame -> phrases ; liste vide = « à compléter par le consultant ».
     report: dict[str, list[ReportSentence | ConsultantText]]
+    # Ce qui a créé cette version du rapport, affiché dans l'historique (US-19).
+    report_change: str
