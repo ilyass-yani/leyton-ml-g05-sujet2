@@ -260,7 +260,8 @@ def compare_drafts(before: Sequence[DraftSection], after: Sequence[DraftSection]
     return changes
 
 
-def _line(sentence: DraftSentence) -> str:
+def sentence_line(sentence: DraftSentence, hidden_prefix: str = "") -> str:
+    """Phrase avec sa référence ; `hidden_prefix` : début des identifiants à ne pas afficher."""
     if not sentence.needs_source:
         return sentence.text
     passage, location = sentence.passage, ""
@@ -271,19 +272,20 @@ def _line(sentence: DraftSentence) -> str:
             location = f", p. {passage.page}"
         elif passage.section:
             location = f", section « {passage.section} »"
-    reference = f"[{sentence.source_id}] ({sentence.passage_id}{location}"
+    source_id, passage_id = (i.removeprefix(hidden_prefix) for i in (sentence.source_id, sentence.passage_id))
+    reference = f"[{source_id}] ({passage_id}{location}"
     if sentence.by_consultant:  # pas de guillemets : ce n'est plus une citation
         return f"{reference}, reformulé par le consultant) {sentence.text}"
     return f"{reference}) « {sentence.text} »"
 
 
 def render_sections(draft: Sequence[DraftSection]) -> list[tuple[str, str]]:
-    """Texte des exports Markdown et Word : (titre, contenu) par rubrique."""
+    """Texte de l'export Markdown : (titre, contenu) par rubrique."""
     return [
         (
             section.title,
             "\n\n".join(
-                f"{cell.label}\n" + ("\n".join(map(_line, cell.sentences)) or EMPTY)
+                f"{cell.label}\n" + ("\n".join(map(sentence_line, cell.sentences)) or EMPTY)
                 for cell in section.cells
             ),
         )

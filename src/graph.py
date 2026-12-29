@@ -22,7 +22,7 @@ from langgraph.graph.state import CompiledStateGraph
 from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
-from src.generation.cir import DraftSection, build_draft, edit_cells, extract
+from src.generation.cir import Cells, DraftSection, build_draft, edit_cells, extract
 from src.ingestion import RuleBasedProfileExtractor, ingest_file
 from src.models import (
     ConsultantText,
@@ -93,6 +93,7 @@ class SearchReview(NamedTuple):
     draft: list[DraftSection] | None = None
     passages: Sequence[Passage] = ()  # ceux des documents du client
     validated: bool = False  # rapport validé par le consultant
+    report: Cells | None = None  # contenu de `draft`, tel qu'enregistré
     version: str = ""  # change à chaque modification du dossier : dit si une page ouverte est à jour
 
 
@@ -287,6 +288,7 @@ def read_search_results(database: Path, dossier_id: str, version: str | None = N
         build_draft(state.values["report"], passages, sources) if state.values.get("report") else None,
         passages,
         state.values.get("step") == "valide",
+        state.values.get("report") or None,
         state.config["configurable"].get("checkpoint_id", ""),
     )
 

@@ -112,7 +112,7 @@ Le rapport est à gauche. Un clic sur une phrase, ou Entrée au clavier, affiche
 - **brevet** : numéro, année, lien Espacenet et passage exact.
 
 Une phrase dont le passage n'existe pas est marquée « Source introuvable ».
-Les exports Markdown et Word, produits par la ligne de commande, suivent la [même trame](docs/trame_cir.md).
+Les exports Markdown (ligne de commande) et Word (ligne de commande et vue consultant) suivent la [même trame](docs/trame_cir.md).
 Les extraits des documents Word du client ne sont pas encore cités, faute de numéro de page.
 Les cases sans preuve paginée du client ou sans source retenue restent à compléter.
 
@@ -132,6 +132,13 @@ La page `/consultant/<dossier>/historique`, ouverte depuis le brouillon ou le pr
 rapport : brouillon généré, correction, validation, restauration. Chacune s'affiche en entier, avec ce qui a changé
 depuis la précédente. **Restaurer** crée une nouvelle version, à valider, avec le profil et les sources de l'époque;
 rien n'est effacé.
+
+### Exporter en Word
+
+Le lien **Exporter en Word** de la page du brouillon télécharge le rapport actuel, avec ses corrections : un titre par
+rubrique et par case, puis la bibliographie des sources retenues (auteurs, année, titre, DOI ou numéro de brevet).
+Tant que le rapport n'est pas validé, le fichier porte la mention « brouillon » dans son nom, en haut de chaque page
+et sous le titre.
 
 ## Points de différence possibles
 

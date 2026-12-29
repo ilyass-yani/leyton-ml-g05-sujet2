@@ -3,6 +3,7 @@
 Lancer depuis la racine du dépôt : `python -m uvicorn src.app.main:app --reload`
 """
 
+import tempfile
 from collections.abc import Sequence
 from datetime import datetime
 from pathlib import Path
@@ -11,7 +12,7 @@ from urllib.parse import quote
 
 from fastapi import FastAPI, Form, HTTPException, Request, UploadFile
 from fastapi.concurrency import run_in_threadpool
-from fastapi.responses import HTMLResponse, RedirectResponse
+from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
@@ -20,7 +21,10 @@ from src.app import dossiers
 from src.app.profil import DATE_FORMAT, correct_profile
 from src.generation.cir import EMPTY, DraftSentence, compare_drafts
 from src.generation.differences import Notion, compare_notions
+from src.generation.report import Report, write_docx
 from src.models import ProjectProfile, Source
+from src.search.collection import Candidate
+from src.search.rerank import RankedCandidate
 from src.verification.alerte import check
 
 app = FastAPI(title="Rapports techniques justificatifs CIR/CII")
@@ -29,6 +33,7 @@ templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 # Dates stockées en ISO (UTC), affichées en JJ/MM/AAAA à l'heure locale.
 templates.env.filters["date_fr"] = lambda iso: datetime.fromisoformat(iso).astimezone().strftime("%d/%m/%Y")
 templates.env.filters["date_heure_fr"] = lambda iso: datetime.fromisoformat(iso).astimezone().strftime("%d/%m/%Y à %H:%M:%S")
+DOCX_TYPE = "application/vnd.openxmlformats-officedocument.wordprocessingml.document"
 # Base SQLite et documents, hors du suivi git (data/private/ est ignoré) ; les tests remplacent ce chemin.
 app.state.dossiers_root = Path(__file__).resolve().parents[2] / "data" / "private" / "dossiers"
 
@@ -313,6 +318,32 @@ def validate_report(request: Request, dossier_id: str, version: str = Form("")):
     if not dossiers.validate_report(app.state.dossiers_root, dossier_id, version):
         return _render_draft(request, dossier_id, None, refused="")
     return RedirectResponse(f"/consultant/{dossier_id}/brouillon", status_code=303)
+
+
+@app.get("/consultant/{dossier_id}/rapport.docx")
+def export_report(request: Request, dossier_id: str) -> Response:
+    """Rapport actuel au format Word (US-20), marqué « brouillon » tant qu'il n'est pas validé."""
+    dossier = _sent_dossier_or_404(dossier_id)
+    search = graph.read_search_results(dossiers.database_path(app.state.dossiers_root), dossier_id)
+    if not search.complete or search.report is None:
+        return _render_draft(request, dossier_id, None)
+    report = Report(
+        dossier_id,
+        f"Rapport CIR 2025 : {dossier['client']}",
+        search.report,
+        search.passages,
+        [
+            RankedCandidate(Candidate(source.source_id, source), ranked.score, rank)
+            for rank, (source, ranked) in enumerate(search.ranking, start=1)
+        ],
+        validated=search.validated,
+    )
+    with tempfile.TemporaryDirectory() as folder:
+        data = write_docx(report, Path(folder) / "rapport.docx").read_bytes()
+    name = f"Rapport CIR - {dossier['client']}{'' if search.validated else ' - brouillon'}.docx"
+    return Response(
+        data, media_type=DOCX_TYPE, headers={"Content-Disposition": f"attachment; filename*=UTF-8''{quote(name, safe='')}"}
+    )
 
 
 def _render_history(request: Request, dossier_id: str, version: str | None, error: str | None = None) -> HTMLResponse:
