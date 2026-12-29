@@ -239,6 +239,27 @@ def build_draft(
     return [section(name, title) for name, title in SECTIONS.items()]
 
 
+@dataclass(frozen=True)
+class CellChange:
+    title: str  # rubrique
+    label: str  # case
+    removed: list[str]
+    added: list[str]
+
+
+def compare_drafts(before: Sequence[DraftSection], after: Sequence[DraftSection]) -> list[CellChange]:
+    """Cases dont le texte diffère entre deux versions du même rapport (US-19)."""
+    old = {cell.cell_id: [s.text for s in cell.sentences] for section in before for cell in section.cells}
+    changes = []
+    for section in after:
+        for cell in section.cells:
+            texts, previous = [s.text for s in cell.sentences], old.get(cell.cell_id, [])
+            if texts != previous:
+                removed = [text for text in previous if text not in texts]
+                changes.append(CellChange(section.title, cell.label, removed, [t for t in texts if t not in previous]))
+    return changes
+
+
 def _line(sentence: DraftSentence) -> str:
     if not sentence.needs_source:
         return sentence.text

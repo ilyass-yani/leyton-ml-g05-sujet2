@@ -18,7 +18,7 @@ from fastapi.templating import Jinja2Templates
 from src import graph
 from src.app import dossiers
 from src.app.profil import DATE_FORMAT, correct_profile
-from src.generation.cir import EMPTY, DraftSentence
+from src.generation.cir import EMPTY, DraftSentence, compare_drafts
 from src.generation.differences import Notion, compare_notions
 from src.models import ProjectProfile, Source
 from src.verification.alerte import check
@@ -28,6 +28,7 @@ app.mount("/static", StaticFiles(directory=Path(__file__).parent / "static"))
 templates = Jinja2Templates(directory=Path(__file__).parent / "templates")
 # Dates stockées en ISO (UTC), affichées en JJ/MM/AAAA à l'heure locale.
 templates.env.filters["date_fr"] = lambda iso: datetime.fromisoformat(iso).astimezone().strftime("%d/%m/%Y")
+templates.env.filters["date_heure_fr"] = lambda iso: datetime.fromisoformat(iso).astimezone().strftime("%d/%m/%Y à %H:%M:%S")
 # Base SQLite et documents, hors du suivi git (data/private/ est ignoré) ; les tests remplacent ce chemin.
 app.state.dossiers_root = Path(__file__).resolve().parents[2] / "data" / "private" / "dossiers"
 
@@ -311,6 +312,47 @@ def validate_report(request: Request, dossier_id: str, version: str = Form("")):
     _sent_dossier_or_404(dossier_id)
     if not dossiers.validate_report(app.state.dossiers_root, dossier_id, version):
         return _render_draft(request, dossier_id, None, refused="")
+    return RedirectResponse(f"/consultant/{dossier_id}/brouillon", status_code=303)
+
+
+def _render_history(request: Request, dossier_id: str, version: str | None, error: str | None = None) -> HTMLResponse:
+    """Versions du rapport (US-19) ; `version` : celle à afficher, avec ce qui a changé depuis la précédente."""
+    dossier = _sent_dossier_or_404(dossier_id)
+    database = dossiers.database_path(app.state.dossiers_root)
+    versions = graph.list_versions(database, dossier_id)
+    shown = next((item for item in versions if item.version == version), None)
+    if version is not None and shown is None:
+        raise HTTPException(status_code=404, detail="Version introuvable.")
+    draft = changes = None
+    if shown:
+        draft = graph.read_search_results(database, dossier_id, shown.version).draft
+        previous = next((item for item in versions if item.number == shown.number - 1), None)
+        if previous:
+            changes = compare_drafts(graph.read_search_results(database, dossier_id, previous.version).draft, draft)
+    context = {
+        "dossier": dossier,
+        "versions": versions,
+        "current": graph.read_search_results(database, dossier_id).version,
+        "shown": shown,
+        "draft": draft,
+        "changes": changes,
+        "empty": EMPTY,
+        "error": error,
+    }
+    return templates.TemplateResponse(request, "historique.html", context, status_code=409 if error else 200)
+
+
+@app.get("/consultant/{dossier_id}/historique", response_class=HTMLResponse)
+def show_history(request: Request, dossier_id: str, version: str | None = None) -> HTMLResponse:
+    return _render_history(request, dossier_id, version)
+
+
+@app.post("/consultant/{dossier_id}/historique/restaurer")
+def restore_version(request: Request, dossier_id: str, version: str = Form(""), restauree: str = Form()):
+    _sent_dossier_or_404(dossier_id)
+    if not dossiers.restore_version(app.state.dossiers_root, dossier_id, version, restauree):
+        error = "Rien n'a été restauré : le dossier a changé depuis l'ouverture de cette page, ou une recherche est en cours."
+        return _render_history(request, dossier_id, None, error)
     return RedirectResponse(f"/consultant/{dossier_id}/brouillon", status_code=303)
 
 

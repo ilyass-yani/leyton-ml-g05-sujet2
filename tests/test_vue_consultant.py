@@ -384,12 +384,13 @@ class ConsultantTest(unittest.TestCase):
         self.assertIn("<td>Brouillon prêt à relire</td>", self.listed("Alpha Fictif"))
         self.assertIn("<td>Profil à vérifier</td>", self.listed("Beta Fictif"))
         for dossier_id in (draft, "0" * 32):
-            for page in ("", "/brouillon", "/differences"):
+            for page in ("", "/brouillon", "/differences", "/historique"):
                 self.assertEqual(self.client.get(f"/consultant/{dossier_id}{page}").status_code, 404)
             for action in (
                 "analyse", "profil", "profil/rouvrir", "differences/anglais", "differences/choix", "brouillon/texte", "validation",
+                "historique/restaurer",
             ):
-                form = {"notion": "fissures", "choix": "confirme", "phrase": "verrou-verrous-1"}
+                form = {"notion": "fissures", "choix": "confirme", "phrase": "verrou-verrous-1", "restauree": "x"}
                 response = self.client.post(f"/consultant/{dossier_id}/{action}", data=form)
                 self.assertEqual(response.status_code, 404)
 
@@ -816,6 +817,64 @@ class ConsultantTest(unittest.TestCase):
             with self.subTest(phrase):
                 self.assertEqual(self.edit(dossier_id, phrase, "Texte.").status_code, 409)
         self.assertEqual(self.version(dossier_id), before)
+
+    def history_rows(self, dossier_id: str) -> list[tuple[str, str, str]]:
+        """(lien, changement, état) de chaque version, la plus récente d'abord."""
+        pattern = (
+            r'<td><a href="([^"#]+)#version"[^>]*>Version \d+</a></td>\s+<td>\d\d/\d\d/\d{4} à [\d:]{8}</td>'
+            r"\s+<td>([^<]+)</td>\s+<td>([^<]+)</td>"
+        )
+        return re.findall(pattern, self.page(dossier_id, "/historique"))
+
+    def test_history_lists_shows_and_restores_the_versions(self) -> None:
+        dossier_id = self.sent_with_sources()
+        self.edit(dossier_id, "verrou-verrous-1", "Autre <b>verrou</b>.")
+        self.confirm_report(dossier_id)
+        self.assertIn(f'href="/consultant/{dossier_id}/historique"', self.page(dossier_id, "/brouillon"))
+        rows = self.history_rows(dossier_id)
+        self.assertEqual(
+            [row[1:] for row in rows],
+            [
+                ("Rapport validé", "Validé (version actuelle)"),
+                ("Phrase modifiée", "Brouillon"),
+                ("Brouillon généré", "Brouillon"),
+            ],
+        )
+        self.assertNotIn("Restaurer cette version", self.client.get(rows[0][0]).text)
+        self.assertIn("Aucun texte.", self.client.get(rows[0][0]).text)
+        edited = self.client.get(rows[1][0]).text
+        self.assertIn(f"<del>{LOCK}</del>", edited)
+        self.assertIn("<ins>Autre &lt;b&gt;verrou&lt;/b&gt;.</ins>", edited)
+        first = self.client.get(rows[2][0]).text
+        self.assertIn(f"<p>{LOCK}</p>", first)
+        self.assertNotIn("Ce qui a changé", first)
+
+        form = dict(re.findall(r'name="(version|restauree)" value="([^"]+)"', first))
+        response = self.client.post(f"/consultant/{dossier_id}/historique/restaurer", data=form)
+        self.assertEqual(response.status_code, 200)
+        self.assertIn("Brouillon non validé.", response.text)
+        self.assertIn(f">{LOCK}</a>", response.text)
+        self.assertEqual(self.history_rows(dossier_id)[0][1:], ("Version 1 restaurée", "Brouillon (version actuelle)"))
+        # La même page, devenue périmée, ne restaure plus rien.
+        response = self.client.post(f"/consultant/{dossier_id}/historique/restaurer", data=form)
+        self.assertEqual(response.status_code, 409)
+        self.assertIn("Rien n'a été restauré", html.unescape(response.text))
+        self.assertEqual(len(self.history_rows(dossier_id)), 4)
+
+    def test_history_without_a_report_and_unknown_version(self) -> None:
+        dossier_id = self.send()
+        self.assertIn("Aucune version", self.page(dossier_id, "/historique"))
+        self.assertEqual(self.client.get(f"/consultant/{dossier_id}/historique?version=x").status_code, 404)
+
+    def test_work_done_before_reopening_the_profile_can_be_restored(self) -> None:
+        dossier_id = self.sent_with_sources()
+        self.edit(dossier_id, "verrou-verrous-1", "Autre verrou.")
+        self.client.post(f"/consultant/{dossier_id}/profil/rouvrir")
+        self.assertIn(f'href="/consultant/{dossier_id}/historique"', self.page(dossier_id))
+        page = self.client.get(self.history_rows(dossier_id)[0][0]).text
+        form = dict(re.findall(r'name="(version|restauree)" value="([^"]+)"', page))
+        response = self.client.post(f"/consultant/{dossier_id}/historique/restaurer", data=form)
+        self.assertIn(">Autre verrou.</a>", response.text)
 
     def test_draft_page_says_when_there_is_no_draft(self) -> None:
         dossier_id = self.send()

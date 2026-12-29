@@ -1,0 +1,72 @@
+{% extends "base.html" %}
+
+{% block title %}Historique : {{ dossier.client }}{% endblock %}
+
+{% block content %}
+{% set page = "/consultant/" ~ dossier.id ~ "/historique" %}
+<p><a href="/consultant">Tous les dossiers</a></p>
+<p><a href="/consultant/{{ dossier.id }}">Profil et sources de ce dossier</a></p>
+<p><a href="/consultant/{{ dossier.id }}/brouillon">Rapport actuel</a></p>
+<h1>Historique du rapport : {{ dossier.client }}</h1>
+{% if error %}<p role="alert">{{ error }}</p>{% endif %}
+{% if versions %}
+<table>
+  <thead><tr><th scope="col">Version</th><th scope="col">Date</th><th scope="col">Changement</th><th scope="col">État</th></tr></thead>
+  <tbody>
+    {% for item in versions %}
+    <tr>
+      <td><a href="{{ page }}?version={{ item.version }}#version" {{ 'aria-current="true"' | safe if item == shown }}>Version {{ item.number }}</a></td>
+      <td>{{ item.created_at | date_heure_fr }}</td>
+      <td>{{ item.change }}</td>
+      <td>{{ "Validé" if item.validated else "Brouillon" }}{{ " (version actuelle)" if item.version == current }}</td>
+    </tr>
+    {% endfor %}
+  </tbody>
+</table>
+{% else %}
+<p>Aucune version : la première est créée avec le brouillon, une fois le profil validé et la recherche terminée.</p>
+{% endif %}
+
+{% if shown %}
+<section id="version" aria-labelledby="version-heading">
+  <h2 id="version-heading">Version {{ shown.number }}, {{ shown.created_at | date_heure_fr }}</h2>
+  {% if shown.version != current %}
+  <form method="post" action="{{ page }}/restaurer">
+    <input type="hidden" name="version" value="{{ current }}">
+    <input type="hidden" name="restauree" value="{{ shown.version }}">
+    <p>
+      <button type="submit">Restaurer cette version</button>
+      Elle devient un brouillon à valider, avec son profil et ses sources. Les autres versions restent dans l'historique.
+    </p>
+  </form>
+  {% endif %}
+
+  {% if changes is not none %}
+  <h3>Ce qui a changé depuis la version {{ shown.number - 1 }}</h3>
+  {% for change in changes %}
+  <p><strong>{{ change.title }}, {{ change.label }}</strong></p>
+  <ul>
+    {% for text in change.removed %}<li>Avant : <del>{{ text }}</del></li>{% endfor %}
+    {% for text in change.added %}<li>Après : <ins>{{ text }}</ins></li>{% endfor %}
+    {% if not change.removed and not change.added %}<li>Phrases en double ou dans un autre ordre.</li>{% endif %}
+  </ul>
+  {% else %}
+  <p>Aucun texte.</p>
+  {% endfor %}
+  {% endif %}
+
+  <h3>Texte complet</h3>
+  {% for section in draft %}
+  <h4>{{ section.title }}</h4>
+  {% for cell in section.cells %}
+  <h5>{{ cell.label }}</h5>
+  {% for sentence in cell.sentences %}
+  <p>{{ sentence.text }}{% if sentence.by_consultant %} ({{ "modifié" if sentence.original else "saisi" }} par le consultant){% endif %}</p>
+  {% else %}
+  <p>{{ empty }}</p>
+  {% endfor %}
+  {% endfor %}
+  {% endfor %}
+</section>
+{% endif %}
+{% endblock %}

@@ -126,6 +126,13 @@ Le dossier attend ensuite un clic sur **Valider le rapport** : rien d'autre ne l
 rapport validé le remet en brouillon. Si le rapport a changé depuis l'ouverture de la page, l'enregistrement et la
 validation sont refusés, et le texte saisi est réaffiché.
 
+### Historique des versions
+
+La page `/consultant/<dossier>/historique`, ouverte depuis le brouillon ou le profil, liste les versions datées du
+rapport : brouillon généré, correction, validation, restauration. Chacune s'affiche en entier, avec ce qui a changé
+depuis la précédente. **Restaurer** crée une nouvelle version, à valider, avec le profil et les sources de l'époque;
+rien n'est effacé.
+
 ## Points de différence possibles
 
 La page `/consultant/<dossier>/differences`, ouverte depuis le brouillon ou le profil, compare les mots-clés
