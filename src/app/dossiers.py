@@ -262,12 +262,53 @@ def save_choice(root: Path, dossier_id: str, notion: str, choice: Literal["confi
 
 
 def ask_choices_again(root: Path, dossier_id: str) -> None:
-    """Le profil est rouvert, les sources vont changer : une confirmation est à refaire, un rejet reste."""
+    """Les sources retenues changent (profil rouvert, ancienne version restaurée) : une confirmation est à refaire, un rejet reste."""
     with _database(root) as db:
         db.execute(
             "UPDATE points_difference SET choix = 'a_reconfirmer' WHERE dossier_id = ? AND choix = 'confirme'",
             (dossier_id,),
         )
+
+
+def validate_report(root: Path, dossier_id: str, version: str) -> bool:
+    """Valide le rapport et garde la date ; False si `version` n'est plus celle à valider (US-18)."""
+    if not graph.validate_report(database_path(root), dossier_id, version):
+        return False
+    with _database(root) as db:
+        db.execute("UPDATE dossiers SET valide_le = ? WHERE id = ?", (_now(), dossier_id))
+    return True
+
+
+def edit_report(root: Path, dossier_id: str, version: str, target: str, text: str) -> bool:
+    """Modifie le rapport ; False si `version` n'est plus la dernière. Une validation est alors à refaire (US-18)."""
+    if not graph.edit_report(database_path(root), dossier_id, version, target, text):
+        return False
+    if not graph.read_search_results(database_path(root), dossier_id).validated:
+        with _database(root) as db:
+            db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
+    return True
+
+
+def restore_version(root: Path, dossier_id: str, version: str, restored: str) -> bool:
+    """Restaure une ancienne version du rapport (US-19) ; elle est à valider, même si elle l'avait été."""
+    database = database_path(root)
+    before = graph.read_search_results(database, dossier_id).ranking
+    if not graph.restore_version(database, dossier_id, version, restored):
+        return False
+    if graph.read_search_results(database, dossier_id).ranking != before:
+        ask_choices_again(root, dossier_id)
+    with _database(root) as db:
+        db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
+    return True
+
+
+def reopen_profile(root: Path, dossier_id: str) -> None:
+    """Rouvre un profil validé : les confirmations et la validation du rapport sont à refaire."""
+    # En premier : si la suite échoue, il reste au pire une confirmation à refaire.
+    ask_choices_again(root, dossier_id)
+    with _database(root) as db:
+        db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
+    graph.reopen_profile(database_path(root), dossier_id)
 
 
 def analyze_dossier(root: Path, dossier_id: str) -> str | None:

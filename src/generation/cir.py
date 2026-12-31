@@ -7,10 +7,10 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from src.models import EvidenceClaim, Passage, ProjectProfile, ReportSentence, Source
+from src.models import ConsultantText, EvidenceClaim, Passage, ProjectProfile, ReportSentence, Source
 from src.search.rerank import Scorer, bm25_scores, source_passages
 
-Cells = dict[str, list[ReportSentence]]
+Cells = dict[str, list[ReportSentence | ConsultantText]]
 EMPTY = "à compléter par le consultant"
 TEMPLATES = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "trame"), undefined=StrictUndefined
@@ -36,12 +36,25 @@ class DraftSentence:
     passage_id: str
     # Donne la page ou la section, et la position. None : introuvable, ou ne contient pas ce texte.
     passage: Passage | None
+    # Écrite par le consultant (US-18) ; `original` : la phrase extraite qu'elle remplace, s'il y en a une.
+    by_consultant: bool = False
+    original: str | None = None
+
+    @property
+    def quote(self) -> str:
+        """Texte exact du passage."""
+        return self.original or self.text
+
+    @property
+    def needs_source(self) -> bool:
+        return not self.by_consultant or self.original is not None
 
 
 @dataclass(frozen=True)
 class DraftCell:
     label: str
     sentences: list[DraftSentence]  # vide : à compléter par le consultant
+    cell_id: str = ""  # rubrique-case
 
 
 @dataclass(frozen=True)
@@ -145,6 +158,36 @@ def extract(
     }
 
 
+def _extract_of(sentence: ReportSentence | ConsultantText) -> ReportSentence | None:
+    """Phrase extraite d'un passage : la phrase elle-même, ou celle que le consultant a remplacée."""
+    return sentence.original if isinstance(sentence, ConsultantText) else sentence
+
+
+def edit_cells(cells: Cells, target: str, text: str) -> Cells | None:
+    """Copie de `cells` où `target` contient `text` (US-18) ; None si `target` n'existe pas.
+
+    `target` : une phrase (`sentence_id`), retirée si `text` est vide, ou une case (`cell_id`), où il s'ajoute.
+    """
+    _, _, place = target.partition("-")
+    key, _, number = place.partition("-")
+    if key not in cells:
+        return None
+    sentences = list(cells[key])
+    if not number:
+        return {**cells, key: [*sentences, ConsultantText(text=text)]} if text else None
+    index = int(number) - 1 if number.isdecimal() else -1
+    if not 0 <= index < len(sentences):
+        return None
+    original = _extract_of(sentences[index])
+    if not text:
+        del sentences[index]
+    elif original and original.text.split() == text.split():
+        sentences[index] = original  # retour à l'extrait : il redevient une citation
+    else:
+        sentences[index] = ConsultantText(text=text, original=original)
+    return {**cells, key: sentences}
+
+
 def build_draft(
     cells: Cells, passages: Sequence[Passage], sources: Sequence[Source]
 ) -> list[DraftSection]:
@@ -152,7 +195,8 @@ def build_draft(
 
     `passages` : ceux des documents client. Ceux des sources citées sont recalculés, pas stockés.
     """
-    cited = {sentence.source_id for found in cells.values() for sentence in found}
+    extracts = [_extract_of(sentence) for found in cells.values() for sentence in found]
+    cited = {extract.source_id for extract in extracts if extract}
     known = {(p.source_id, p.passage_id): p for p in passages}
     for source in sources:
         if source.source_id in cited:
@@ -164,34 +208,62 @@ def build_draft(
         def cell(key: str, limit: int | None = None) -> str:
             sentences = []
             for number, sentence in enumerate(cells[key][:limit], start=1):
-                passage = known.get((sentence.source_id, sentence.passage_id))
-                if passage and sentence.text not in passage.text:
+                extract = _extract_of(sentence)
+                passage = known.get((extract.source_id, extract.passage_id)) if extract else None
+                if passage and extract.text not in passage.text:
                     passage = None
+                by_consultant = isinstance(sentence, ConsultantText)
                 sentences.append(
                     DraftSentence(
                         f"{name}-{key}-{number}",
                         sentence.text,
-                        sentence.source_id,
-                        sentence.passage_id,
+                        extract.source_id if extract else "",
+                        extract.passage_id if extract else "",
                         passage,
+                        by_consultant,
+                        extract.text if by_consultant and extract else None,
                     )
                 )
-            found.append(sentences)
+            found.append((f"{name}-{key}", sentences))
             return "\0"  # repère de la case : le texte du gabarit qui la précède est son libellé
 
         labels = TEMPLATES.get_template(name + ".j2").render(cell=cell).split("\0")
         return DraftSection(
             title,
             [
-                DraftCell(label.strip(), sentences)
-                for label, sentences in zip(labels, found)
+                DraftCell(label.strip(), sentences, cell_id)
+                for label, (cell_id, sentences) in zip(labels, found)
             ],
         )
 
     return [section(name, title) for name, title in SECTIONS.items()]
 
 
-def _line(sentence: DraftSentence) -> str:
+@dataclass(frozen=True)
+class CellChange:
+    title: str  # rubrique
+    label: str  # case
+    removed: list[str]
+    added: list[str]
+
+
+def compare_drafts(before: Sequence[DraftSection], after: Sequence[DraftSection]) -> list[CellChange]:
+    """Cases dont le texte diffère entre deux versions du même rapport (US-19)."""
+    old = {cell.cell_id: [s.text for s in cell.sentences] for section in before for cell in section.cells}
+    changes = []
+    for section in after:
+        for cell in section.cells:
+            texts, previous = [s.text for s in cell.sentences], old.get(cell.cell_id, [])
+            if texts != previous:
+                removed = [text for text in previous if text not in texts]
+                changes.append(CellChange(section.title, cell.label, removed, [t for t in texts if t not in previous]))
+    return changes
+
+
+def sentence_line(sentence: DraftSentence, hidden_prefix: str = "") -> str:
+    """Phrase avec sa référence ; `hidden_prefix` : début des identifiants à ne pas afficher."""
+    if not sentence.needs_source:
+        return sentence.text
     passage, location = sentence.passage, ""
     if passage is None:
         location = ", passage introuvable"
@@ -200,16 +272,20 @@ def _line(sentence: DraftSentence) -> str:
             location = f", p. {passage.page}"
         elif passage.section:
             location = f", section « {passage.section} »"
-    return f"[{sentence.source_id}] ({sentence.passage_id}{location}) « {sentence.text} »"
+    source_id, passage_id = (i.removeprefix(hidden_prefix) for i in (sentence.source_id, sentence.passage_id))
+    reference = f"[{source_id}] ({passage_id}{location}"
+    if sentence.by_consultant:  # pas de guillemets : ce n'est plus une citation
+        return f"{reference}, reformulé par le consultant) {sentence.text}"
+    return f"{reference}) « {sentence.text} »"
 
 
 def render_sections(draft: Sequence[DraftSection]) -> list[tuple[str, str]]:
-    """Texte des exports Markdown et Word : (titre, contenu) par rubrique."""
+    """Texte de l'export Markdown : (titre, contenu) par rubrique."""
     return [
         (
             section.title,
             "\n\n".join(
-                f"{cell.label}\n" + ("\n".join(map(_line, cell.sentences)) or EMPTY)
+                f"{cell.label}\n" + ("\n".join(map(sentence_line, cell.sentences)) or EMPTY)
                 for cell in section.cells
             ),
         )

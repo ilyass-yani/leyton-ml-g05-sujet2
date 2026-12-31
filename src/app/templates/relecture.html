@@ -40,7 +40,11 @@
     {% if error %}
     <p role="alert">{{ error }}</p>
     {% elif sentence %}
+    {% if sentence.needs_source %}
     {% include "_source.html" %}
+    {% else %}
+    <p>Texte saisi par le consultant : il n'a pas de source.</p>
+    {% endif %}
     {% block apres_source %}{% endblock %}
     {% else %}
     <p>Aucune {{ name }} choisie.</p>
@@ -48,7 +52,7 @@
     {% if sentence %}
     <p><a href="#{{ sentence.sentence_id }}">Revenir à la {{ name }}</a></p>
     {% elif error and ready %}
-    <p><a href="{{ request.url.path }}">Rouvrir la page</a></p>
+    <p><a href="{{ page }}">Rouvrir la page</a></p>
     {% endif %}
   </section>
 </div>

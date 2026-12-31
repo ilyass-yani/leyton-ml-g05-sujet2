@@ -10,6 +10,7 @@ from src.generation.cir import (
     SECTIONS,
     TEMPLATES,
     build_draft,
+    edit_cells,
     extract,
     render_sections,
 )
@@ -170,6 +171,16 @@ class CirDraftTest(unittest.TestCase):
             "[D] (D-p1, section « Objectif ») « Tester le capteur. »",
             body[SECTIONS["contexte"]],
         )
+
+    def test_consultant_text_is_never_exported_as_a_quotation(self):
+        cells = extract(self.profile, [self.doc], [self.paper])
+        cells = edit_cells(cells, "contexte-objectif-2", "Essayer le capteur.")
+        cells = edit_cells(cells, "resume-transfert", "Transférable.")
+        body = "\n".join(body for _, body in render_sections(build_draft(cells, [self.doc], [self.paper])))
+        self.assertIn("[D] (D-p1, p. 4, reformulé par le consultant) Essayer le capteur.", body)
+        self.assertIn("\nTransférable.", body)
+        self.assertNotIn("« Essayer", body)
+        self.assertNotIn("« Transférable", body)
 
     def test_markdown_and_word_have_the_same_content_as_the_draft(self):
         ranked = [RankedCandidate(Candidate("S1", self.paper), 1.0, 1)]

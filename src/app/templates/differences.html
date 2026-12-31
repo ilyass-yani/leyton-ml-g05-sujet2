@@ -23,7 +23,7 @@
 
 {% macro anglais(notion) %}
 {# Pas de hx-boost : la page entière change, la notion peut passer d'un groupe à l'autre. #}
-<form method="post" action="{{ request.url.path }}/anglais" hx-boost="false">
+<form method="post" action="{{ page }}/anglais" hx-boost="false">
   <input type="hidden" name="notion" value="{{ notion.sentence.text }}">
   <label>
     Équivalents anglais de « {{ notion.sentence.text }} »
@@ -42,7 +42,7 @@
 {% elif choice == "a_reconfirmer" %}
 <p><strong>À reconfirmer</strong> : ce point était confirmé, mais le profil a été rouvert et la recherche refaite.</p>
 {% endif %}
-<form method="post" action="{{ request.url.path }}/choix" hx-boost="false">
+<form method="post" action="{{ page }}/choix" hx-boost="false">
   <input type="hidden" name="notion" value="{{ notion.sentence.text }}">
   {% if choice != "confirme" %}<button name="choix" value="confirme">Confirmer « {{ notion.sentence.text }} »</button>{% endif %}
   {% if choice != "rejete" %}<button name="choix" value="rejete">Rejeter « {{ notion.sentence.text }} »</button>{% endif %}
