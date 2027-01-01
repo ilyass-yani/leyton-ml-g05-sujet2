@@ -1,12 +1,10 @@
 {# Remplacé seulement quand l'état change : le serveur répond 204 tant que `vu` est encore l'état actuel. #}
-<div {% if step != "valide" -%}
-     hx-get="/dossiers/{{ dossier.id }}/suivi?vu={{ step }}-{{ analyse }}" hx-trigger="every 3s" hx-swap="outerHTML"
-     {%- endif %}>
+<div hx-get="/dossiers/{{ dossier.id }}/suivi?vu={{ key }}" hx-trigger="every 3s" hx-swap="outerHTML">
   <h2>Avancement</h2>
   <ol>
-    {% for label in steps.values() %}
+    {% for name, label in steps.items() %}
     <li {{ 'aria-current="step"' | safe if loop.index0 == reached }}>
-      {{ label }} : {{ "fait" if loop.index0 <= reached else "à venir" }}
+      {{ label }} : {{ "à venir" if loop.index0 > reached else "aucune" if name == "sources_trouvees" and not has_sources else "fait" }}
     </li>
     {% endfor %}
   </ol>
@@ -24,5 +22,9 @@
   </p>
   {% elif step == "analyse" %}
   <p>Vos documents sont analysés. Votre consultant prend la suite.</p>
+  {% elif step == "rapport_pret" %}
+  <p>Le brouillon du rapport est prêt. Votre consultant doit encore le relire et le compléter.</p>
+  {% elif step == "valide" %}
+  <p>Votre consultant a validé le rapport.</p>
   {% endif %}
 </div>

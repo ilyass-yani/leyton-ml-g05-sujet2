@@ -6,18 +6,26 @@
 <h1>Dossiers envoyés par les clients</h1>
 {% if dossiers %}
 <table>
-  <thead><tr><th scope="col">Client</th><th scope="col">Envoyé le</th><th scope="col">État</th></tr></thead>
+  <thead><tr><th scope="col">Client</th><th scope="col">Envoyé le</th><th scope="col">État</th><th scope="col">Remarques</th></tr></thead>
   <tbody>
-    {% for dossier, analyse, valide in dossiers %}
+    {% for dossier, analyse, review, search in dossiers %}
     <tr>
-      <td><a href="/consultant/{{ dossier.id }}">{{ dossier.client }}</a></td>
+      <td><a href="/consultant/{{ dossier.id }}{{ "/brouillon" if search.complete and search.draft }}">{{ dossier.client }}</a></td>
       <td>{{ dossier.envoye_le | date_fr }}</td>
       <td>
-        {%- if valide %}Profil validé
-        {%- elif analyse == "faite" %}Profil à vérifier
-        {%- elif analyse == "en_cours" %}Analyse en cours
+        {%- if analyse == "en_cours" %}Analyse en cours
         {%- elif analyse == "en_retard" %}Analyse en retard
-        {%- else %}Analyse échouée{% endif -%}
+        {%- elif analyse == "echouee" %}Analyse échouée
+        {%- elif not review.validated %}Profil à vérifier
+        {%- elif not search.complete %}Recherche non terminée
+        {%- elif search.validated %}Rapport validé
+        {%- elif search.draft %}Brouillon prêt à relire
+        {#- Dossier cherché avant US-12 : il n'a pas de brouillon. #}
+        {%- else %}Profil validé{% endif -%}
+      </td>
+      <td>
+        {%- if search.errors %}Erreurs pendant la recherche. {% endif %}
+        {%- if search.complete and not search.sources %}Aucune source retenue.{% endif -%}
       </td>
     </tr>
     {% endfor %}

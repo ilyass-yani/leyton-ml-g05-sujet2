@@ -15,6 +15,8 @@ from typing import Callable, Sequence
 from .providers import (
     ArxivProvider,
     CrossrefProvider,
+    EpoOpsProvider,
+    HalProvider,
     OpenAlexProvider,
     SearchError,
     SearchProvider,
@@ -24,12 +26,17 @@ from .providers import (
 
 
 def _default_providers() -> tuple[SearchProvider, ...]:
-    return (
+    providers: list[SearchProvider] = [
         OpenAlexProvider(),
         CrossrefProvider(),
         SemanticScholarProvider(),
         ArxivProvider(),
-    )
+        HalProvider(),
+    ]
+    epo = EpoOpsProvider()
+    if epo.configured:
+        providers.append(epo)
+    return tuple(providers)
 
 
 def _cache_path(cache_dir: Path, query: str, limit: int, names: tuple[str, ...]) -> Path:
@@ -85,11 +92,13 @@ def _write_cache(path: Path, results: list[SearchResult]) -> None:
 
 def _deduplicate(results: Sequence[SearchResult]) -> list[SearchResult]:
     deduplicated: list[SearchResult] = []
-    seen: set[str] = set()
+    indexes: dict[str, int] = {}
     for result in results:
         identifier = result.identifier or ""
         doi_match = re.search(r"(10\.\d{4,9}/\S+)", identifier, re.IGNORECASE)
-        if doi_match:
+        if result.provider == "epo_ops" and identifier:
+            key = f"patent:{identifier.casefold()}"
+        elif doi_match:
             key = f"doi:{doi_match.group(1).rstrip('.,;)]}').casefold()}"
         elif result.title:
             normalized_title = " ".join(
@@ -100,10 +109,22 @@ def _deduplicate(results: Sequence[SearchResult]) -> list[SearchResult]:
             key = f"id:{identifier.casefold()}"
         else:
             key = ""
-        if key and key in seen:
-            continue
         if key:
-            seen.add(key)
+            existing_index = indexes.get(key)
+            if existing_index is not None:
+                first = deduplicated[existing_index]
+                deduplicated[existing_index] = SearchResult(
+                    provider=first.provider,
+                    title=first.title or result.title,
+                    abstract=first.abstract or result.abstract,
+                    authors=tuple(dict.fromkeys((*first.authors, *result.authors))),
+                    year=first.year or result.year,
+                    identifier=first.identifier or result.identifier,
+                    url=first.url or result.url,
+                    published=first.published or result.published,
+                )
+                continue
+            indexes[key] = len(deduplicated)
         deduplicated.append(result)
     return deduplicated
 

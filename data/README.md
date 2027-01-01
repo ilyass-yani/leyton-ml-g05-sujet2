@@ -11,6 +11,14 @@ Tous les fichiers de ce répertoire sont des dossiers de projet fictifs créés 
 | `dossiers/dev/d3-planification/` | Planification robuste d'atelier | Développement |
 | `dossiers/holdout/d4-additif/` | Fabrication additive et contrôle thermique | Brouillon de test, non scellé |
 
+## Jeu français de l'alerte (US-14)
+
+`evaluation/alertes_fr.jsonl` : 80 phrases reformulées, 4 pour chacun des 20 passages. Quinze passages sont tirés ou adaptés de D1, D2 et D3; cinq sont des résumés anglais inventés. Pour chaque passage, deux phrases restent soutenues (`soutenue: true`) et deux ne le sont plus : contradiction, chiffre, ajout, certitude ou portée changée. Le champ `jeu` sépare 8 passages de développement (`dev`, pour fixer le seuil) et 12 de mesure (`test`).
+
+Les phrases et leurs étiquettes ont été écrites avec l'aide d'une IA. **Un membre doit les relire et corriger les étiquettes à la main** avant de citer les résultats comme une évaluation humaine.
+
+L'IA qui les a écrites les a relues le 26/12/2026 : aucune étiquette `soutenue` changée, deux types de modification corrigés. Cette relecture ne remplace pas celle d'un membre.
+
 ## Questions techniques représentées
 
 - **D1** : détecter les fissures sous changement conjoint de lot et d'éclairage; mesurer le compromis faux négatifs / faux rejets / latence.

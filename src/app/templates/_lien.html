@@ -1,0 +1,4 @@
+{# Lien d'un texte à vérifier vers sa source, dans une page qui étend relecture.html. -#}
+<a id="{{ sentence.sentence_id }}" href="{{ page }}?{{ name }}={{ sentence.sentence_id }}">{{ sentence.text }}</a>
+{%- if sentence.by_consultant %} ({{ "modifié" if sentence.original else "saisi" }} par le consultant){% endif -%}
+{%- if not sentence.passage and sentence.needs_source %} <strong>Source introuvable</strong>{% endif -%}

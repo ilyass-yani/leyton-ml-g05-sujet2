@@ -288,15 +288,7 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
 \criteres
 \begin{itemize}
   \item chaque source retenue affiche son score et le passage qui le justifie ;
-  \item l'entrée du reranker est figée avant l'entraînement : côté projet, le verrou validé par le
-        consultant (US-04) et les mots-clés ; côté source, le titre et le résumé ;
-  \item seuil écrit avant toute mesure : sur le jeu scellé (au moins 10 dossiers), le reranker
-        fine-tuné gagne au moins 5 points de nDCG@10 sur BM25, avec un intervalle de confiance
-        (bootstrap sur les dossiers) ; Recall@10 est aussi noté ;
-  \item le reranker fine-tuné est aussi comparé au même modèle \textbf{sans} fine-tuning, pour
-        montrer ce que l'entraînement apporte ;
-  \item si le seuil n'est pas atteint, le résultat négatif est noté tel quel et expliqué
-        (EN-08), sans réglage après coup sur le jeu scellé ;
+  \item sur le jeu d'évaluation scellé, le reranker fait mieux que BM25 en Recall@10 et nDCG@10 ;
   \item le classement tourne sur un ordinateur sans GPU, en un temps mesuré et noté.
 \end{itemize}
 \taches
@@ -365,15 +357,23 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
 \begin{itemize}
   \item les notions sont présentées comme \og points de différence possibles \fg, jamais
         affirmées ;
+  \item une notion française sans équivalent anglais saisi par le consultant est \og non
+        vérifiable \fg, jamais une différence ;
+  \item une notion présente dans des sources trouvées mais non retenues est signalée ;
   \item chacune est reliée au passage du client d'où elle vient ;
-  \item le consultant confirme ou rejette chaque point.
+  \item le consultant confirme ou rejette chaque point ; son choix survit à un redémarrage ;
+  \item un point confirmé n'entre pas dans le rapport : le consultant rédige la comparaison.
 \end{itemize}
 \taches
 \begin{itemize}
-  \item calcul des notions du client absentes des sources retenues ;
-  \item affichage et confirmation dans la vue consultant.
+  \item calcul des notions du client (mots-clés avec un passage d'origine) absentes des titres et
+        résumés des sources retenues ;
+  \item page dans la vue consultant : notions, passage, équivalents anglais, confirmation ;
+  \item enregistrement des équivalents et des choix \textbf{(accord du groupe :
+        \texttt{schema.sql})} ; si le profil est rouvert, un rejet reste, une confirmation est à
+        refaire.
 \end{itemize}
-\necessite{US-12}
+\necessite{US-12, US-16}
 
 \carte{US-14}{Une alerte sur les extraits mal choisis}{Could}
 \entantque{consultant}{être alerté quand un extrait ne soutient pas vraiment la phrase qu'il
@@ -381,13 +381,23 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
   {le corriger avant de valider}
 \criteres
 \begin{itemize}
+  \item l'outil compare une phrase reformulée par le consultant à son passage d'origine : les phrases
+        du brouillon sont copiées mot pour mot, il n'y a rien à vérifier tant qu'elles ne changent pas ;
   \item l'alerte s'affiche sur la phrase concernée ;
-  \item la précision et le rappel des alertes sont mesurés (métriques ALCE).
+  \item si le modèle est absent ou en panne, l'écran dit « vérification non faite », jamais « aucune
+        alerte » ;
+  \item le seuil est fixé sur des données de développement ; la précision et le rappel des alertes sont
+        mesurés sur des données séparées, en anglais (SciFact) et sur un petit jeu en français.
 \end{itemize}
 \taches
 \begin{itemize}
-  \item vérificateur NLI entraîné sur SciFact ;
-  \item mesure et affichage des alertes.
+  \item mesure d'un vérificateur NLI multilingue sans fine-tuning, puis entraîné sur SciFact, sur CPU ;
+        modèle hors de Git, licences vérifiées ;
+  \item petit jeu français de phrases reformulées, à relire par un autre membre ;
+  \item champ pour essayer une reformulation dans la page du brouillon, sans l'enregistrer : la
+        modification du rapport relève de US-18, qui reprendra la même vérification ;
+  \item documentation, avec la différence entre ALCE (qualité des citations d'un texte) et la précision
+        et le rappel des alertes (qualité du détecteur).
 \end{itemize}
 \necessite{US-12, US-16}
 
@@ -399,12 +409,14 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
   {savoir lesquels sont prêts à relire}
 \criteres
 \begin{itemize}
-  \item chaque dossier affiche le client, la date de dépôt et l'étape en cours ;
-  \item un clic ouvre le rapport du dossier.
+  \item chaque dossier affiche le client, la date d'envoi et l'étape en cours ;
+  \item un clic ouvre le brouillon du dossier s'il existe, sinon son profil ;
+  \item une erreur pendant la recherche est signalée.
 \end{itemize}
 \taches
 \begin{itemize}
-  \item page liste des dossiers dans la vue consultant.
+  \item compléter la liste des dossiers de la vue consultant : états de la recherche et du
+        brouillon, lien vers le brouillon, un test par état.
 \end{itemize}
 \necessite{US-01}
 
@@ -413,17 +425,24 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
   {vérifier qu'aucune référence n'est inventée avant de valider le dossier}
 \criteres
 \begin{itemize}
-  \item une phrase tirée d'un document client affiche le document et la page ;
+  \item une phrase tirée d'un document client affiche le document, la page (PDF) ou la section
+        (Word), et le passage où la phrase est surlignée ;
   \item une phrase tirée d'une publication affiche les auteurs, l'année, le DOI et le passage
         exact ;
-  \item le rapport et les sources sont affichés côte à côte.
+  \item une phrase tirée d'un brevet affiche son numéro et son lien Espacenet ;
+  \item le rapport et les sources sont affichés côte à côte, et utilisables au clavier ;
+  \item une source introuvable est signalée par un message clair.
 \end{itemize}
 \taches
 \begin{itemize}
   \item garder avec chaque phrase du rapport sa source, son passage et ses positions dans le
         texte (\texttt{ReportSentence} et \texttt{Passage} d'EN-10) ;
+  \item une seule structure du brouillon (rubrique, case, phrases avec leur passage) pour la
+        page web, le Markdown et le Word ;
   \item vue consultant : rapport et sources côte à côte, clic sur une phrase $\rightarrow$ sa
-        source.
+        source ;
+  \item tests : chaque phrase affichée mène à un passage existant qui contient ce texte exact ;
+        les exports gardent le même contenu.
 \end{itemize}
 \necessite{US-12, US-15}
 

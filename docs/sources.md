@@ -1,29 +1,30 @@
 # Comparatif initial des sources de recherche
 
-État documentaire consulté le **8 décembre 2026**. Les API ont été interrogées depuis l'environnement de développement le 28 novembre 2026 : seule OpenAlex a répondu. Les conditions et quotas doivent être revalidés au moment de l'usage; aucun succès réseau n'est déduit de la documentation.
+État documentaire revérifié le **24 décembre 2026**. Les résultats réseau ci-dessous sont les observations de cette date; ils ne garantissent ni le débit ni la disponibilité future.
 
 | Source | Couverture et métadonnées / réponse | Authentification et limites | Conditions / décision |
 |---|---|---|---|
-| [OpenAlex](https://docs.openalex.org/) | Catalogue large de travaux et autres entités; endpoint Works en JSON, champs titre, auteurs, année, DOI/ID, abstract parfois disponible (index inversé). | Requête sans clé possible; clé gratuite recommandée pour augmenter le budget. Quotas et facturation évoluent : consulter la page officielle. Test réseau local réussi une fois. | Candidat primaire pour la recherche générale. Respecter les quotas et conserver provenance/ID. |
-| [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) | Métadonnées de publications enregistrées par les membres Crossref; JSON avec titre, auteurs, DOI, dates, URL et parfois résumé. Ce n'est pas un index exhaustif de toute la littérature. | Accès public sans clé pour les requêtes courantes; utiliser une adresse mail/contact et la *polite pool* selon la documentation. Quota exact non figé ici. Test local : expiration TLS, donc accès à revalider. | Source de secours et résolution de DOI. Suivre la politique d'accès et les métadonnées Crossref. |
-| [Semantic Scholar Academic Graph API](https://api.semanticscholar.org/api-docs/graph) | Graph académique; API JSON avec titre, résumé, auteurs, année, URL et identifiants externes selon les champs demandés. Couverture et abstracts variables. | Accès public soumis à throttling; clé recommandée pour obtenir des limites dédiées. Le site annonce un plafond de 1 requête/seconde pour les clés nouvellement émises; le pool sans clé peut être plus restrictif. Test local : HTTP 429. | Source de secours après configuration d'une clé et d'un débit prudent; ne pas relancer agressivement en cas de 429. |
-| [arXiv API](https://info.arxiv.org/help/api/user-manual.html) | Prépublications arXiv; flux XML Atom avec titre, résumé, auteurs, dates, catégories et identifiant arXiv. Domaine disciplinaire, pas un index général. | API legacy sans clé; règle officielle consultée : au plus une requête toutes les 3 secondes et une connexion à la fois. Test local : erreur de certificat TLS. | Source complémentaire pour disciplines couvertes. Respecter les [conditions d'utilisation](https://info.arxiv.org/help/api/tou.html); métadonnées CC0, mais les textes restent soumis aux droits applicables. |
-| [European Patent Office Open Patent Services](https://www.epo.org/en/searching-for-patents/data/web-services/ops) | Données bibliographiques et documents de brevets via OPS; accès via API, champs et portée à confirmer selon service. | Enregistrement et clé requise; quotas de test et de production selon conditions EPO. Pas testé pendant ce spike. | À étudier si les verrous des dossiers exigent des brevets; ne pas supposer que l'accès est déjà disponible. |
+| [OpenAlex](https://docs.openalex.org/) | Catalogue de travaux en JSON; le connecteur récupère titre, auteurs, date, DOI/ID et résumé quand disponible. | Clé facultative; crédits et limites dépendent de l'offre et peuvent évoluer. Le client applique un débit prudent et limite chaque réponse à 100 notices. | Interrogé avec succès le 24/12/2026; capture dans `tests/fixtures/search/openalex_response.json`. |
+| [Crossref REST API](https://www.crossref.org/documentation/retrieve-metadata/rest-api/) | Métadonnées de publications déposées par les membres Crossref; `GET /works/{doi}` retourne le titre et les dates pour vérifier une notice. La couverture n'est pas exhaustive. | Accès public; `CROSSREF_MAILTO` est facultatif et active le *polite pool*. Les succès et DOI absents sont cachés localement. | DOI de test résolu le 24/12/2026; comparaison du DOI, du titre et de l'année dans US-07. |
+| [Semantic Scholar Academic Graph API](https://api.semanticscholar.org/api-docs/graph) | Graph académique en JSON; titre, résumé, auteurs, année/date, identifiants externes et URL selon disponibilité. | Clé facultative; le client temporise à une requête par seconde et respecte les erreurs 429. | Deux requêtes sans clé ont répondu HTTP 429 le 24/12/2026; la réponse d'erreur est enregistrée. Une réponse de recherche réussie reste à capturer après configuration d'une clé. |
+| [arXiv API](https://info.arxiv.org/help/api/user-manual.html) | Prépublications en XML Atom; titre, résumé, auteurs, date et identifiant. | Aucune clé; le connecteur sérialise les appels et respecte l'intervalle officiel de 3 secondes. Les résultats sont cachés. | Requête d'exemple réussie le 24/12/2026; capture dans `tests/fixtures/search/arxiv_response.xml`. |
+| [HAL](https://api.hal.science/docs/search) | API Solr en JSON; titre, auteurs, date, DOI, URI et résumé selon disponibilité. | Aucun secret requis; le client limite chaque réponse à 100 notices. | Requête d'exemple réussie le 24/12/2026; capture dans `tests/fixtures/search/hal_response.json`. |
+| [European Patent Office Open Patent Services](https://www.epo.org/en/searching-for-patents/data/web-services/ops) | OPS donne accès aux données bibliographiques et résumés de brevets via REST/XML; le connecteur normalise numéro, titre, date, résumé et lien Espacenet. | Enregistrement d'une application, clé/secret et jeton OAuth2 requis; quotas soumis aux conditions EPO. | Réponse rejouée depuis `tests/fixtures/search/epo_response.xml`; pas d'identifiants locaux, donc l'accès réel reste à vérifier. |
 
 ## Recommandation provisoire
 
-Commencer avec OpenAlex, et tenter Crossref comme fournisseur de secours/résolution bibliographique. Utiliser Semantic Scholar après obtention d'une clé si le débit est suffisant; appeler arXiv séquentiellement, au plus une fois toutes les trois secondes. La recommandation dépend des tests réels de couverture sur les sujets des dossiers et peut être modifiée après mesure.
+La recherche interroge OpenAlex, Semantic Scholar, arXiv et HAL en parallèle; une panne reste visible sans annuler les autres connecteurs. Crossref est réservé à la vérification des DOI. Les délais imposés par le client sont prudents, pas des quotas contractuels. EPO OPS est activé uniquement lorsque ses deux identifiants sont configurés localement.
 
 ## Résultats du spike réseau
 
 | Service | Résultat observé | Suite |
 |---|---|---|
-| OpenAlex (2026-11-28) | Réponse valide à une requête d'exemple | Ajouter des tests de couverture et vérifier les champs absents |
-| OpenAlex (2026-12-08) | Recherche CLI unifiée et réponse valide | Enregistrer les métadonnées et garder la requête reproductible |
-| Crossref | Timeout durant négociation TLS | Réessayer depuis le réseau de l'équipe |
-| Semantic Scholar | HTTP 429 | Obtenir/configurer une clé, réduire le débit |
-| arXiv | Vérification du certificat TLS échouée | Corriger la chaîne de certificats dans l'environnement; ne pas désactiver TLS |
-| EPO OPS | Non testé | À décider selon besoin et accès du groupe |
+| OpenAlex (2026-12-24) | Réponse JSON valide (1 notice) | Capture réutilisée par le test du parseur |
+| Crossref (2026-12-24) | DOI `10.1038/nature12373` résolu | Capture réutilisée par les tests de métadonnées |
+| Semantic Scholar (2026-12-24) | Deux requêtes sans clé : HTTP 429 | Configurer une clé localement puis compléter une capture de succès |
+| arXiv (2026-12-24) | Réponse Atom valide (1 notice) | Capture réutilisée par le test du parseur |
+| HAL (2026-12-24) | Réponse JSON valide (1 notice) | Capture réutilisée par le test du parseur |
+| EPO OPS (2026-12-24) | Non testé, identifiants absents | Configurer les identifiants privés pour vérifier un appel en ligne |
 
 ## Références officielles
 

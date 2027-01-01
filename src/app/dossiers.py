@@ -23,6 +23,7 @@ from typing import Literal
 
 from src import graph
 from src.ingestion import UnreadableDocumentError, ingest_file
+from src.models import Source
 
 LOGGER = logging.getLogger(__name__)
 SCHEMA = (Path(__file__).resolve().parents[1] / "schema.sql").read_text(encoding="utf-8")
@@ -211,6 +212,100 @@ def send_dossier(root: Path, dossier_id: str) -> list[str]:
     return errors
 
 
+def record_correction(root: Path, dossier_id: str, source: Source, action: Literal["retrait", "ajout"]) -> None:
+    """Garde une copie de la source corrigée : elle reste lisible même si la recherche est refaite (US-11)."""
+    with _database(root) as db:
+        db.execute(
+            "INSERT INTO corrections (dossier_id, source, action, faite_le) VALUES (?, ?, ?, ?)",
+            (dossier_id, source.model_dump_json(), action, _now()),
+        )
+
+
+def list_corrections(root: Path, dossier_id: str) -> list[dict]:
+    """Corrections du dossier, la plus ancienne d'abord : `source`, `action` et `faite_le`."""
+    with _database(root) as db:
+        rows = db.execute(
+            "SELECT source, action, faite_le FROM corrections WHERE dossier_id = ? ORDER BY id", (dossier_id,)
+        )
+        return [dict(row) | {"source": Source.model_validate_json(row["source"])} for row in rows]
+
+
+def list_points(root: Path, dossier_id: str) -> dict[str, dict]:
+    """Saisies du consultant sur les points de différence (US-13) : notion -> `anglais` (liste) et `choix`."""
+    with _database(root) as db:
+        rows = db.execute("SELECT notion, anglais, choix FROM points_difference WHERE dossier_id = ?", (dossier_id,))
+        return {row["notion"]: {"anglais": json.loads(row["anglais"]), "choix": row["choix"]} for row in rows}
+
+
+def save_english(root: Path, dossier_id: str, notion: str, english: list[str]) -> None:
+    """Équivalents anglais d'une notion ; s'ils changent, le choix fait avec les anciens est effacé."""
+    with _database(root) as db:
+        db.execute(
+            "INSERT INTO points_difference (dossier_id, notion, anglais) VALUES (?, ?, ?)"
+            " ON CONFLICT (dossier_id, notion) DO UPDATE SET anglais = excluded.anglais, choix = NULL"
+            " WHERE anglais <> excluded.anglais",
+            (dossier_id, notion, json.dumps(english, ensure_ascii=False)),
+        )
+
+
+def save_choice(root: Path, dossier_id: str, notion: str, choice: Literal["confirme", "rejete"]) -> None:
+    """Choix du consultant sur un point de différence, dont les équivalents anglais sont déjà enregistrés."""
+    with _database(root) as db:
+        db.execute(
+            "UPDATE points_difference SET choix = ? WHERE dossier_id = ? AND notion = ?", (choice, dossier_id, notion)
+        )
+
+
+def ask_choices_again(root: Path, dossier_id: str) -> None:
+    """Les sources retenues changent (profil rouvert, ancienne version restaurée) : une confirmation est à refaire, un rejet reste."""
+    with _database(root) as db:
+        db.execute(
+            "UPDATE points_difference SET choix = 'a_reconfirmer' WHERE dossier_id = ? AND choix = 'confirme'",
+            (dossier_id,),
+        )
+
+
+def validate_report(root: Path, dossier_id: str, version: str) -> bool:
+    """Valide le rapport et garde la date ; False si `version` n'est plus celle à valider (US-18)."""
+    if not graph.validate_report(database_path(root), dossier_id, version):
+        return False
+    with _database(root) as db:
+        db.execute("UPDATE dossiers SET valide_le = ? WHERE id = ?", (_now(), dossier_id))
+    return True
+
+
+def edit_report(root: Path, dossier_id: str, version: str, target: str, text: str) -> bool:
+    """Modifie le rapport ; False si `version` n'est plus la dernière. Une validation est alors à refaire (US-18)."""
+    if not graph.edit_report(database_path(root), dossier_id, version, target, text):
+        return False
+    if not graph.read_search_results(database_path(root), dossier_id).validated:
+        with _database(root) as db:
+            db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
+    return True
+
+
+def restore_version(root: Path, dossier_id: str, version: str, restored: str) -> bool:
+    """Restaure une ancienne version du rapport (US-19) ; elle est à valider, même si elle l'avait été."""
+    database = database_path(root)
+    before = graph.read_search_results(database, dossier_id).ranking
+    if not graph.restore_version(database, dossier_id, version, restored):
+        return False
+    if graph.read_search_results(database, dossier_id).ranking != before:
+        ask_choices_again(root, dossier_id)
+    with _database(root) as db:
+        db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
+    return True
+
+
+def reopen_profile(root: Path, dossier_id: str) -> None:
+    """Rouvre un profil validé : les confirmations et la validation du rapport sont à refaire."""
+    # En premier : si la suite échoue, il reste au pire une confirmation à refaire.
+    ask_choices_again(root, dossier_id)
+    with _database(root) as db:
+        db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
+    graph.reopen_profile(database_path(root), dossier_id)
+
+
 def analyze_dossier(root: Path, dossier_id: str) -> str | None:
     """Analyse un dossier envoyé. Renvoie None si son profil est prêt, sinon le message d'échec."""
     documents = [root / dossier_id / "documents" / d["nom"] for d in list_documents(root, dossier_id)]
@@ -228,7 +323,7 @@ def analysis_status(
     dossier: dict, progress: graph.Progress
 ) -> Literal["faite", "echouee", "en_cours", "en_retard"]:
     """Où en est l'analyse d'un dossier envoyé (ligne de get_dossier)."""
-    if progress.profile:
+    if progress.review.profile:
         return "faite"
     if progress.failed:
         return "echouee"

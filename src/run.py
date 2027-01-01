@@ -13,16 +13,20 @@ from pathlib import Path
 from src.generation import create_report, write_docx, write_markdown
 from src.ingestion import RuleBasedProfileExtractor, ingest_directory
 from src.search.collection import collect_candidates, write_candidates_jsonl
+from src.search.doi_check import verify_sources
 from src.search.providers import (
     ArxivProvider,
     CrossrefProvider,
+    EpoOpsProvider,
+    HalProvider,
     OpenAlexProvider,
     SearchError,
     SearchProvider,
     SemanticScholarProvider,
 )
+from src.search.prior_art import filter_prior_art
 from src.search.queries import generate_queries
-from src.search.rerank import RankedCandidate, rank_candidates
+from src.search.rerank import METHODS, RankedCandidate, get_scorer, rank_candidates, ranking_query
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -34,9 +38,12 @@ DOSSIERS = {
 PROVIDERS = {
     "openalex": OpenAlexProvider,
     "crossref": CrossrefProvider,
+    "epo_ops": EpoOpsProvider,
     "semantic_scholar": SemanticScholarProvider,
     "arxiv": ArxivProvider,
+    "hal": HalProvider,
 }
+RESEARCH_PROVIDERS = ("openalex", "semantic_scholar", "arxiv", "hal")
 LOGGER = logging.getLogger("src.run")
 
 
@@ -60,14 +67,14 @@ def _display_path(path: Path, root: Path) -> str:
 def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
     parser = argparse.ArgumentParser(description="Generate a traceable technical report draft")
     parser.add_argument("--dossier", required=True, choices=tuple(DOSSIERS))
-    parser.add_argument("--reranker", choices=("bm25", "none"), default="bm25")
+    parser.add_argument("--reranker", choices=(*METHODS, "none"), default="bm25")
     parser.add_argument("--no-cache", action="store_true")
     parser.add_argument("--out", type=Path, help="Markdown output file")
     parser.add_argument(
         "--provider",
         choices=tuple(PROVIDERS),
         default="openalex",
-        help="preferred bibliographic provider; remaining providers are fallbacks",
+        help="provider listed first; all research providers are queried",
     )
     parser.add_argument("--limit", type=int, default=25, help="maximum results per query (1-100)")
     parser.add_argument("--seed", type=int, default=42)
@@ -76,8 +83,12 @@ def _parse_args(argv: list[str] | None = None) -> argparse.Namespace:
 
 
 def _provider_chain(primary: str) -> list[SearchProvider]:
-    names = [primary] + [name for name in PROVIDERS if name != primary]
-    return [PROVIDERS[name]() for name in names]
+    names = [primary] + [name for name in RESEARCH_PROVIDERS if name != primary]
+    providers = [PROVIDERS[name]() for name in names]
+    epo = EpoOpsProvider()
+    if primary != "epo_ops" and epo.configured:
+        providers.append(epo)
+    return providers
 
 
 def _write_json(path: Path, payload: object) -> None:
@@ -101,8 +112,10 @@ def run_pipeline(
     """Run ingestion, profile, search, ranking, report, and audit for one dossier."""
     if dossier_id not in DOSSIERS:
         raise ValueError(f"Unknown development dossier: {dossier_id}")
-    if reranker not in {"bm25", "none"}:
+    if reranker not in {*METHODS, "none"}:
         raise ValueError(f"Unknown reranker: {reranker}")
+    # Avant la recherche : un modèle absent doit se voir tout de suite.
+    scorer = None if reranker == "none" else get_scorer(reranker)
     dossier_dir = DOSSIERS[dossier_id]
     cache_path = Path(cache_dir)
     artifact_root = Path(output_root)
@@ -139,7 +152,25 @@ def run_pipeline(
         providers=providers,
         limit_per_query=limit_per_query,
         cache_dir=cache_path / "search",
+        checkpoint_path=artifact_root / "data/private/dossiers/base.sqlite",
     )
+    prior_art = filter_prior_art(
+        [candidate.source for candidate in collection.candidates],
+        profile.date_debut.value if profile.date_debut else None,
+    )
+    doi_results = verify_sources(
+        prior_art.eligible,
+        CrossrefProvider(),
+        cache_path / "crossref",
+    )
+    retained_sources = {source.source_id: source for source in doi_results.retained}
+    collection.candidates = [
+        candidate
+        for candidate in collection.candidates
+        if candidate.source_id in retained_sources
+    ]
+    for candidate in collection.candidates:
+        candidate.source = retained_sources[candidate.source_id]
     candidates_path = artifact_root / "data/candidates" / f"{dossier_id}.jsonl"
     write_candidates_jsonl(collection, candidates_path)
     _log_step(
@@ -149,13 +180,15 @@ def run_pipeline(
         query_stats=[stats.__dict__ for stats in collection.stats],
         unique_candidates=len(collection.candidates),
         errors=collection.errors,
+        prior_art_exclusions=[item.__dict__ for item in prior_art.excluded],
+        doi_exclusions=[item.__dict__ for item in doi_results.excluded],
         output=_display_path(candidates_path, artifact_root),
     )
 
     started = time.perf_counter()
     ranked = (
-        rank_candidates(collection.candidates, collection.queries, top_k=20)
-        if reranker == "bm25"
+        rank_candidates(collection.candidates, ranking_query(profile, reranker), scorer=scorer)
+        if scorer
         else [
             RankedCandidate(candidate, 0.0, rank)
             for rank, candidate in enumerate(collection.candidates[:20], start=1)
@@ -166,7 +199,7 @@ def run_pipeline(
         started,
         method=reranker,
         candidates_ranked=len(ranked),
-        top_k=20 if reranker == "bm25" else 0,
+        top_k=20 if scorer else 0,
     )
 
     title = dossier_dir.name.replace("-", " ").title()
@@ -175,6 +208,8 @@ def run_pipeline(
         title=title,
         profile=profile,
         ranked_sources=ranked,
+        passages=[p for doc in ingestion.documents for p in doc.passages],
+        scorer=scorer or get_scorer("bm25"),
     )
     markdown_path = Path(output_markdown)
     if not markdown_path.is_absolute():
@@ -203,6 +238,8 @@ def run_pipeline(
             "candidate_count": len(collection.candidates),
             "ranked_count": len(ranked),
             "errors": collection.errors,
+            "prior_art_exclusions": [item.__dict__ for item in prior_art.excluded],
+            "doi_exclusions": [item.__dict__ for item in doi_results.excluded],
             "query_stats": [stats.__dict__ for stats in collection.stats],
             "citations": {
                 item.candidate.source_id: item.candidate.query_ids for item in ranked

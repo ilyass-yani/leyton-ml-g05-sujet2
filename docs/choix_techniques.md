@@ -20,10 +20,10 @@
 - Une phrase du rapport généré ne peut pas être créée sans `source_id` ni `passage_id`; le passage dit s'il vient d'un document client ou d'une source.
 - L'origine affichée est la page pour un PDF, le titre de section pour un Word.
 - `Source.published` garde la précision donnée par la base (année, mois ou jour). Si elle ne permet pas de savoir si la source est antérieure au projet, US-06 devra la signaler.
-- Un seul fichier SQLite : les dossiers, documents et corrections dans nos tables; le profil, les sources, le rapport, l'étape et les versions dans celles du checkpointer LangGraph. Rien n'est stocké deux fois.
+- Un seul fichier SQLite : les dossiers, documents, corrections et choix sur les points de différence dans nos tables; le profil, les sources, le rapport, l'étape et les versions dans celles du checkpointer LangGraph. Rien n'est stocké deux fois.
 - L'application écrit déjà dans cette base (`data/private/dossiers/base.sqlite`). Un document existe s'il est dans la base : il y est ajouté en dernier, une fois lu et accepté, donc un dépôt interrompu ne laisse rien de visible.
 - `src/graph.py` : graphe LangGraph d'un dossier, sans LLM. Il analyse les documents puis attend la validation du profil par le consultant. Tout nouveau type mis dans l'état doit être ajouté à la liste `allowed_msgpack_modules` de ce fichier, sinon LangGraph avertit à la relecture.
-- Suivi du dossier : l'étape et l'échec éventuel de l'analyse sont lus dans l'état LangGraph, aucune table en plus. Une analyse sans résultat après 2 minutes est affichée en retard (`ANALYSIS_DELAY`); elle n'est pas arrêtée, et une analyse coupée par un arrêt du serveur est relancée par le consultant, pas automatiquement.
+- Suivi du dossier : l'étape et l'échec éventuel de l'analyse sont lus dans l'état LangGraph, aucune table en plus. Une analyse sans résultat après 2 minutes est affichée en retard (`ANALYSIS_DELAY`); elle n'est pas arrêtée, et une analyse coupée par un arrêt du serveur est relancée par le consultant, pas automatiquement. Un verrou empêche deux analyses en même temps : la seconde effacerait un profil validé entre-temps. « Sources trouvées » n'est affichée qu'une fois les relances finies, et devient « aucune » si rien n'est trouvé.
 - Les connecteurs renvoient encore `SearchResult`; US-05 les passera à `Source`.
 - Question ouverte (US-18) : une phrase écrite par le consultant n'a pas forcément de source, alors que `ReportSentence` l'exige.
 
@@ -45,11 +45,35 @@
 - arXiv est limité à une requête toutes les trois secondes par processus, conformément à ses conditions d'usage.
 - Les candidats sont fusionnés par DOI, puis par titre normalisé, et persistés en JSONL. La cible de backlog est de 100–300 candidats par dossier; le nombre réel dépend des résultats des API et doit être vérifié avant l'évaluation ML.
 - **Baseline BM25 figée** : `rank_bm25.BM25Okapi`; tokenisation Unicode en minuscules par groupes alphanumériques, sans stemming, tri décroissant par score, puis ordre d'entrée stable en cas d'égalité. Le top 20 est exporté.
+- **Reranker** : `BAAI/bge-reranker-v2-m3` en ONNX int8 avec `onnxruntime`, sans PyTorch dans l'application; un texte à la fois, car en int8 le score dépend sinon des autres textes du lot. Choix, entraînement et mesures : [reranker.md](reranker.md).
 - Une modification de cette tokenisation ou de la baseline doit être documentée et mesurée contre la version précédente.
+
+## Points de différence possibles
+
+- Notions comparées : les mots-clés français qui ont un passage d'origine. Un mot-clé saisi par le consultant n'en a pas, il n'est donc pas proposé.
+- Comparaison : la même que pour la relance (`_fold` de `broaden.py`), mots entiers, sans accent, ni majuscule, ni « s » final.
+- Sans équivalent anglais saisi, une notion absente est « non vérifiable ». Essai du 26/12/2026 avec OpenAlex sur les 24 notions de D1 à D3 : 15 sont absentes en français seul, 13 avec des équivalents anglais, dont 4 présentes dans des sources non retenues (« degré de cure » : 14 sources). Les équivalents de cet essai ne viennent pas d'un consultant.
+- Les mots-clés anglais du profil ne servent pas d'équivalents : rien ne dit à quelle notion française ils correspondent.
+- La table `points_difference` garde les équivalents et le choix. Changer les équivalents efface le choix; rouvrir le profil transforme une confirmation en « à reconfirmer », car les sources vont changer.
+
+## Alerte sur une phrase reformulée
+
+- Comparaison : la reformulation du consultant contre le passage d'origine. Les phrases du brouillon sont copiées mot pour mot, les comparer à leur passage n'apprendrait rien.
+- Modèle : `mDeBERTa-v3-base-xnli-multilingual-nli-2mil7` en ONNX int8 sur CPU, sans fine-tuning : entraîné sur SciFact, il n'a pas fait mieux sur les données de développement.
+- Un modèle plus petit (`multilingual-MiniLMv2-L6-mnli-xnli`) est trois fois plus rapide, mais sépare moins bien les phrases françaises (AUC de 0,87 contre 0,97 sur le développement, avec les fichiers ONNX publiés par l'auteur).
+- Le seuil est écrit à côté du modèle (`seuil.json`), car il n'est valable que pour lui.
+- Toute erreur donne « vérification non faite ». Un passage trop long n'est pas coupé : la partie enlevée pourrait être celle qui soutient la phrase.
+- Le journal de l'application note le type de l'erreur, jamais le texte du client.
+- Données, mesures, limites, licences et différence avec ALCE : [alerte.md](alerte.md).
 
 ## Rapport et reproductibilité
 
 - Le rédacteur utilise un gabarit déterministe.
+- Une seule structure du brouillon (`build_draft` dans `src/generation/cir.py`) : rubrique, case, phrases avec leur passage. La page web, le Markdown et le Word la lisent; elle est reconstruite à chaque lecture, jamais stockée.
+- Les passages des sources citées sont recalculés par `source_passages()`; l'état ne garde que ceux des documents client. Modifier ce découpage rendrait introuvables les passages des brouillons déjà créés : ils seraient signalés, pas affichés avec une autre source.
+- Une phrase n'est reliée à un passage que s'il existe et contient ce texte exact. Sinon elle est marquée « Source introuvable » à l'écran et « passage introuvable » dans les exports.
+- Page du brouillon : chaque phrase est un lien ordinaire. HTMX ne remplace que le panneau de la source; sans JavaScript, le même lien recharge la page. Le titre du panneau reçoit le focus, et « Revenir à la phrase » ramène au rapport.
+- Seules les adresses en `http` ou `https` données par les bases deviennent des liens.
 - Les références de bibliographie sont assemblées par le code depuis les métadonnées reçues, avec l'identifiant/URL d'origine.
 - Deux exports sont générés : Markdown et DOCX; chacun porte la mention visible d'un brouillon à vérifier par un consultant.
 - La graine par défaut est 42. Aucune étape actuelle du pipeline ne tire de nombres aléatoires; la graine est consignée pour les étapes stochastiques futures.

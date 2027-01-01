@@ -1,0 +1,59 @@
+{% extends "base.html" %}
+{# Deux colonnes (US-16) : les textes à vérifier à gauche, la source de celui qui est choisi à droite.
+   Attend `name` (« phrase » ou « notion », aussi le paramètre de l'adresse), `ready` (il y a des textes à
+   vérifier), `error`, `sentence` et `source`. Le bloc `apres_source` complète la colonne de droite. #}
+
+{% block head %}
+<style>
+  /* L'un sous l'autre sur un petit écran. */
+  @media (min-width: 60rem) {
+    #relecture { display: grid; grid-template-columns: 1fr 1fr; gap: 2rem; }
+    #source { position: sticky; top: 0; align-self: start; max-height: 100vh; overflow: auto; }
+  }
+</style>
+{% endblock %}
+
+{% block content %}
+<p><a href="/consultant">Tous les dossiers</a></p>
+<p><a href="/consultant/{{ dossier.id }}">Profil et sources de ce dossier</a></p>
+{% block intro %}{% endblock %}
+<div id="relecture">
+  {% if ready %}
+  {# Un clic ne remplace que #source ; sans JavaScript, le même lien recharge la page. #}
+  <div hx-boost="true" hx-target="#source" hx-select="#source > *" hx-swap="innerHTML show:none" hx-push-url="false"
+       hx-on::after-request="if (!event.detail.successful && event.detail.xhr.status !== 404)
+                               document.getElementById('source').replaceChildren(
+                                 document.getElementById('echec-source').content.cloneNode(true))">
+    {% block textes %}{% endblock %}
+  </div>
+  <template id="echec-source">
+    <p role="alert">La source n'a pas pu être chargée. Rechargez la page, puis recommencez.</p>
+  </template>
+  {% endif %}
+  {# HTMX n'affiche pas les réponses 404 sans cet accord : ici, elles expliquent l'erreur. #}
+  <section id="source" aria-labelledby="source-heading"
+           hx-on::before-swap="if (event.detail.xhr.status === 404) event.detail.shouldSwap = true">
+    {# Le titre reçoit le focus : au clavier, on continue par les liens de la source. #}
+    <h2 id="source-heading" tabindex="-1" {{ "autofocus" if sentence or error }}>
+      {{- "Source de la " ~ name if ready else "Pas encore de résultat" -}}
+    </h2>
+    {% if error %}
+    <p role="alert">{{ error }}</p>
+    {% elif sentence %}
+    {% if sentence.needs_source %}
+    {% include "_source.html" %}
+    {% else %}
+    <p>Texte saisi par le consultant : il n'a pas de source.</p>
+    {% endif %}
+    {% block apres_source %}{% endblock %}
+    {% else %}
+    <p>Aucune {{ name }} choisie.</p>
+    {% endif %}
+    {% if sentence %}
+    <p><a href="#{{ sentence.sentence_id }}">Revenir à la {{ name }}</a></p>
+    {% elif error and ready %}
+    <p><a href="{{ page }}">Rouvrir la page</a></p>
+    {% endif %}
+  </section>
+</div>
+{% endblock %}

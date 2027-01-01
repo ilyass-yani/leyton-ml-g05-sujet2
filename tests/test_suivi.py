@@ -1,6 +1,7 @@
 import html
 import re
 import tempfile
+import threading
 import unittest
 from datetime import timedelta
 from pathlib import Path
@@ -9,8 +10,15 @@ from unittest.mock import patch
 from fastapi.testclient import TestClient
 from sample_files import pdf_bytes
 
+from src import graph
 from src.app import dossiers
 from src.app.main import app
+from src.models import Source
+from src.search.collection import Candidate, CollectionResult
+
+PDF = pdf_bytes([["Date de début : 03/03/2025", "Verrou : le bruit."]])
+FOUND = CollectionResult([], [Candidate("c1", Source(source_id="S1", provider="hal", title="Bruit", published="2020"))], [], [])
+NOTHING = CollectionResult([], [], [], [])
 
 
 class SuiviTest(unittest.TestCase):
@@ -21,7 +29,7 @@ class SuiviTest(unittest.TestCase):
         app.state.dossiers_root = self.root
         self.client = TestClient(app)
         self.dossier_id = dossiers.create_dossier(self.root, "Entreprise Fictive")
-        dossiers.save_document(self.root, self.dossier_id, "spec.pdf", pdf_bytes([["Verrou : le bruit."]]))
+        dossiers.save_document(self.root, self.dossier_id, "spec.pdf", PDF)
 
     def tearDown(self) -> None:
         app.state.dossiers_root = self.previous_root
@@ -36,7 +44,68 @@ class SuiviTest(unittest.TestCase):
         return self.client.get(re.search(r'hx-get="(/dossiers/\w+/suivi\?vu=[\w-]+)"', page)[1])
 
     def steps(self, page: str) -> list[str]:
-        return re.findall(r"<li[^>]*>\s*([^<]+ : (?:fait|à venir))\s*</li>", page)
+        return re.findall(r"<li[^>]*>\s*([^<]+ : (?:fait|aucune|à venir))\s*</li>", page)
+
+    def search(self, *results) -> None:
+        """Valide le profil : une collecte par résultat ; une exception coupe la recherche."""
+        database = dossiers.database_path(self.root)
+        profile = graph.read_profile(database, self.dossier_id).profile
+        with patch("src.graph.collect_candidates", side_effect=results):
+            graph.validate_profile(database, self.dossier_id, profile)
+
+    def test_page_follows_the_report_until_its_validation(self) -> None:
+        page = self.send()
+        self.search(FOUND, NOTHING, NOTHING)
+        page = self.follow(page).text
+        self.assertEqual(self.steps(page)[2:], ["Sources trouvées : fait", "Rapport prêt : fait", "Validé : à venir"])
+        self.assertIn("doit encore le relire", page)
+
+        review = graph.read_search_results(dossiers.database_path(self.root), self.dossier_id)
+        self.assertTrue(dossiers.validate_report(self.root, self.dossier_id, review.version))
+        page = self.follow(page).text
+        self.assertEqual(self.steps(page)[-1], "Validé : fait")
+        self.assertEqual(self.follow(page).status_code, 204)
+
+        # Le profil rouvert annule la validation : la page ne doit pas rester sur « Validé ».
+        dossiers.reopen_profile(self.root, self.dossier_id)
+        self.assertEqual(self.steps(self.follow(page).text)[1:3], ["Analysé : fait", "Sources trouvées : à venir"])
+
+    def test_search_without_result_is_not_shown_as_sources_found(self) -> None:
+        page = self.send()
+        self.search(NOTHING, NOTHING, NOTHING)
+        self.assertEqual(
+            self.steps(self.follow(page).text)[2:], ["Sources trouvées : aucune", "Rapport prêt : fait", "Validé : à venir"]
+        )
+
+    def test_search_interrupted_while_broadening_is_not_finished(self) -> None:
+        self.send()
+        with self.assertRaises(RuntimeError):
+            self.search(FOUND, RuntimeError("arrêt"))
+        self.assertEqual(self.steps(self.client.get(f"/dossiers/{self.dossier_id}").text)[2], "Sources trouvées : à venir")
+
+    def test_two_analyses_at_once_read_the_documents_only_once(self) -> None:
+        with patch("src.app.dossiers.analyze_dossier"):
+            self.send()
+        reading, resume = threading.Event(), threading.Event()
+        real_ingest = graph.ingest_file
+
+        def slow_ingest(*args):
+            reading.set()
+            self.assertTrue(resume.wait(10))
+            return real_ingest(*args)
+
+        with patch("src.graph.ingest_file", side_effect=slow_ingest) as ingest:
+            threads = [
+                threading.Thread(target=dossiers.analyze_dossier, args=(self.root, self.dossier_id)) for _ in range(2)
+            ]
+            threads[0].start()
+            self.assertTrue(reading.wait(10))
+            threads[1].start()
+            threads[1].join(0.5)  # sans verrou, il a le temps d'arriver à la lecture
+            resume.set()
+            for thread in threads:
+                thread.join(10)
+        self.assertEqual(ingest.call_count, 1)
 
     def test_page_follows_the_analysis_then_stays_quiet(self) -> None:
         with patch("src.app.dossiers.analyze_dossier"):
