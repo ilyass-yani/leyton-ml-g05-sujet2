@@ -16,7 +16,7 @@
 ## Contrats de données
 
 - `src/models.py` contient tous les types partagés, `src/schema.sql` les tables de la base. Les changer demande l'accord du groupe.
-- Un élément du profil vient d'un document (`origin="document"`, passage d'origine obligatoire) ou du consultant (`origin="consultant"`, sans passage). Un élément introuvable vaut `None`, ou une liste vide.
+- Un élément du profil vient d'un document (`origin="document"`, passage d'origine obligatoire), d'une traduction par un LLM (`origin="traduction"`, mots-clés anglais seulement, avec le passage du mot français) ou du consultant (`origin="consultant"`, sans passage). Un élément introuvable vaut `None`, ou une liste vide.
 - Une phrase du rapport généré ne peut pas être créée sans `source_id` ni `passage_id`; le passage dit s'il vient d'un document client ou d'une source.
 - L'origine affichée est la page pour un PDF, le titre de section pour un Word.
 - `Source.published` garde la précision donnée par la base (année, mois ou jour). Si elle ne permet pas de savoir si la source est antérieure au projet, US-06 devra la signaler.
@@ -64,6 +64,18 @@
 - Toute erreur donne « vérification non faite ». Un passage trop long n'est pas coupé : la partie enlevée pourrait être celle qui soutient la phrase.
 - Le journal de l'application note le type de l'erreur, jamais le texte du client.
 - Données, mesures, limites, licences et différence avec ALCE : [alerte.md](alerte.md).
+
+## Lecture des documents par un LLM (US-04)
+
+- Les règles tournent toujours en premier. Le LLM choisit ensuite l'objectif, les verrous et les mots-clés, et ses choix remplacent ceux des règles. La date de début, les incertitudes, les hypothèses et les résultats viennent des règles seules.
+- Il choisit, il n'écrit pas : chaque élément français doit se trouver dans un passage, avec les mêmes mots dans le même ordre, et c'est le texte du document qui est gardé. Le reste est écarté, et la page du profil dit combien.
+- Les mots-clés anglais ne sont pas dans les documents : ils sont marqués comme des traductions, avec le passage du mot français. Le consultant les vérifie avant la recherche.
+- Les deux premiers mots-clés de chaque verrou passent en tête, car `generate_queries` les prend par paires, un verrou après l'autre.
+- Les documents partent en entier, sans le nom du client, l'identifiant du dossier ni le nom des fichiers (un test le vérifie). Un nom écrit dans un document part avec lui.
+- `LLM_READ_DOCUMENTS=oui` est séparé des réglages d'US-21 et éteint par défaut : l'application ne peut pas savoir si un dossier est fictif. Il vaut pour tous les dossiers de l'installation.
+- Modèle absent, en panne ou réponse illisible : le profil des règles reste, la page le dit et le journal donne la raison, sans texte du client. L'analyse n'est pas relancée ensuite avec le modèle.
+- La réponse, qui contient des phrases du client, est gardée dans `llm-cache/`, à côté de la base.
+- Limites : une phrase coupée par un changement de page ou répartie sur deux paragraphes est écartée. Un long dossier peut dépasser la limite du service : les règles prennent alors le relais.
 
 ## Reformulation de l'état de l'art par un LLM (US-21)
 

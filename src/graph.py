@@ -24,7 +24,7 @@ from langgraph.types import Command, interrupt
 
 from src.generation.cir import Cells, DraftSection, build_draft, edit_cells, extract
 from src.generation.rewriting import rewrite
-from src.ingestion import RuleBasedProfileExtractor, ingest_file
+from src.ingestion import RuleBasedProfileExtractor, ingest_file, understand
 from src.llm import LLMError
 from src.models import (
     ConsultantText,
@@ -127,7 +127,12 @@ def _research_providers() -> list[SearchProvider]:
 def _analyze(state: DossierState, runtime: Runtime[Context]) -> DossierState:
     dossier_id = state["dossier_id"]
     documents = [ingest_file(path, dossier_id) for path in runtime.context["documents"]]
-    return {"step": "analyse", "passages": [p for doc in documents for p in doc.passages], "profile": RuleBasedProfileExtractor().extract(dossier_id, documents)}
+    profile = RuleBasedProfileExtractor().extract(dossier_id, documents)
+    return {
+        "step": "analyse",
+        "passages": [passage for document in documents for passage in document.passages],
+        "profile": understand(profile, documents, runtime.context["database"].parent / "llm-cache"),
+    }
 
 
 def _wait_for_consultant(state: DossierState) -> DossierState:

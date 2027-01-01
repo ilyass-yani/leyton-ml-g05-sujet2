@@ -7,7 +7,7 @@
   {% if claim.origin == "consultant" %}
   Saisi par le consultant
   {% else %}
-  Origine :
+  {{ "Traduction proposée par le modèle. Origine du mot français :" if claim.origin == "traduction" else "Origine :" }}
   {% for ref in claim.evidence -%}
   {{ ref.doc_id.removeprefix(dossier.id ~ "-") }}
   {%- if ref.page %}, page {{ ref.page }}{% endif %}
@@ -90,6 +90,14 @@
   L'outil propose, vous tranchez. Corrigez un texte directement ; videz un champ pour le retirer.
   Un texte modifié est indiqué comme saisi par vous, sans renvoi au document.
 </p>
+{% set modele = profile.extraction_method.partition("+")[2] %}
+{% if modele %}
+<p>
+  Le modèle {{ modele }} a lu les documents pour choisir l'objectif, les verrous et les mots-clés.
+  Il recopie le texte des documents ; seuls les mots-clés anglais sont de lui, à vérifier.
+</p>
+{% endif %}
+{% if profile.extraction_warning %}<p role="status">{{ profile.extraction_warning }}</p>{% endif %}
 {% endif %}
 
 <form method="post" action="/consultant/{{ dossier.id }}/profil">
@@ -116,7 +124,7 @@
     {{ liste("Verrous", "verrous", "Verrou", profile.verrous, true) }}
     {{ liste("Mots-clés français", "mots_cles_fr", "Mot-clé français", profile.mots_cles_fr) }}
     {% call liste("Mots-clés anglais", "mots_cles_en", "Mot-clé anglais", profile.mots_cles_en) %}
-    <p><strong>Vide</strong> : à saisir, l'outil ne propose pas de mots-clés anglais.</p>
+    <p><strong>Vide</strong> : à saisir, aucun mot-clé anglais n'est proposé.</p>
     {% endcall %}
 
     {% if not valide %}<button type="submit">Valider le profil</button>{% endif %}

@@ -59,14 +59,15 @@ class IngestionResult(StrictModel):
 
 
 class _Claim(StrictModel):
-    """Élément du profil : trouvé dans un document client, ou saisi par le consultant."""
+    """Élément du profil : trouvé dans un document client, traduit d'un mot du document, ou saisi par le consultant."""
 
-    origin: Literal["document", "consultant"] = "document"
+    # « traduction » : mot-clé anglais proposé par un LLM (US-04) ; son passage est celui du mot français.
+    origin: Literal["document", "traduction", "consultant"] = "document"
     evidence: list[PassageRef] = Field(default_factory=list)
 
     @model_validator(mode="after")
     def _document_needs_evidence(self) -> _Claim:
-        if self.origin == "document" and not self.evidence:
+        if self.origin != "consultant" and not self.evidence:
             raise ValueError("un élément tiré d'un document doit indiquer son passage d'origine")
         return self
 
@@ -92,6 +93,8 @@ class ProjectProfile(StrictModel):
     mots_cles_fr: list[EvidenceClaim] = Field(default_factory=list)
     mots_cles_en: list[EvidenceClaim] = Field(default_factory=list)
     extraction_method: str = "rules-v1"
+    # Ce que le consultant doit savoir de l'extraction : LLM en panne, propositions écartées (US-04).
+    extraction_warning: str | None = Field(default=None, min_length=1)
 
 
 class Source(StrictModel):

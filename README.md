@@ -42,6 +42,8 @@ Copy-Item .env.example .env   # la première fois; les clés sont facultatives
 .venv\Scripts\python -m uvicorn src.app.main:app --reload --env-file .env
 ```
 
+À l'envoi du dossier, des règles cherchent dans les documents l'objectif, la date de début, les verrous et les mots-clés français; le consultant complète et corrige. Pour qu'un LLM choisisse l'objectif, les verrous et les mots-clés, et propose les mots-clés anglais, remplir `LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` et écrire `LLM_READ_DOCUMENTS=oui` dans `.env`. **Les documents partent alors en entier vers ce modèle** : avec une API extérieure, seulement pour des dossiers fictifs. Détails : [docs/choix_techniques.md](docs/choix_techniques.md).
+
 Quand le consultant valide un profil complet, l'application lance la recherche multi-bases et affiche les notices et les erreurs éventuelles. Si elle trouve moins de 10 sources pertinentes, elle élargit la recherche, deux fois au plus. Les filtres d'antériorité et les contrôles DOI indiquent aussi les sources écartées. EPO OPS ajoute les brevets lorsque les variables `EPO_OPS_KEY` et `EPO_OPS_SECRET` sont configurées.
 
 La vue consultant (http://127.0.0.1:8000/consultant) liste les dossiers envoyés par les clients. Un clic ouvre le brouillon s'il existe, sinon le profil. États possibles :

@@ -6,10 +6,12 @@ from .documents import (
     ingest_file,
 )
 from .profile import RuleBasedProfileExtractor
+from .understanding import understand
 
 __all__ = [
     "RuleBasedProfileExtractor",
     "UnreadableDocumentError",
     "ingest_directory",
     "ingest_file",
+    "understand",
 ]
