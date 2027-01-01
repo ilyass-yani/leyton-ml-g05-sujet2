@@ -104,11 +104,18 @@ pas de question de confidentialité des données client ni de coût d'API. Limit
 rapport est moins rédigé, on le montrera honnêtement dans la comparaison avec le rapport
 écrit à la main.}
 
-\textbf{Révision proposée le 01/01/2027, à valider par le groupe (US-21).} Un LLM peut reformuler en
-français les extraits de l'état de l'art, et rien d'autre : il n'écrit ni référence, ni comparaison, ni
-avis sur l'innovation, et il ne reçoit aucun texte du client. Chaque phrase garde la source de son extrait
-et passe des contrôles ; sinon l'extrait reste. Essais avec une API gratuite sur des dossiers fictifs,
-soutenance avec un modèle local. Le LLM n'est pas la brique ML, qui reste le reranker.
+\textbf{Révision du 01/01/2027, décidée par IY (US-21 et US-04).} Un LLM facultatif a deux rôles, et
+rien d'autre :
+\begin{itemize}
+  \item reformuler en français les extraits de l'état de l'art (US-21), sans recevoir aucun texte du
+        client. Chaque phrase garde la source de son extrait et passe des contrôles ; sinon l'extrait reste ;
+  \item lire les documents du dossier pour proposer l'objectif, les verrous et les mots-clés (US-04). Ce
+        qui n'est pas mot pour mot dans un document est écarté, les mots-clés anglais sont marqués comme
+        des traductions, et le consultant valide le profil. Cette lecture est éteinte par défaut ; avec une
+        API extérieure, elle ne sert que pour des dossiers fictifs.
+\end{itemize}
+Il n'écrit ni référence, ni comparaison, ni avis sur l'innovation. Essais avec une API gratuite sur des
+dossiers fictifs, soutenance avec un modèle local. Le LLM n'est pas la brique ML, qui reste le reranker.
 
 \subsection*{2. Brique ML : un reranker fine-tuné}
 Modèle de départ : \texttt{BAAI/bge-reranker-v2-m3} (Hugging Face), fine-tuné sur Colab ou Kaggle,
@@ -152,7 +159,7 @@ aussi très bien en soutenance.}
 \toprule
 \textbf{Rôle} & \textbf{Choix} \\
 \midrule
-Orchestration & LangGraph (sans LLM), état en SQLite \\
+Orchestration & LangGraph, état en SQLite \\
 Interface & FastAPI + Jinja2 + HTMX : pages générées côté serveur, pas de build front \\
 Gabarits du rapport & Jinja2 (le même moteur que l'interface) \\
 Recherche & OpenAlex et Semantic Scholar (socle), arXiv, HAL, CORE ; Crossref pour vérifier
@@ -338,7 +345,7 @@ d'évaluation (lot A) et la brique ML (lot B) ont deux référents différents.
 \subsection*{À l'encadrant}
 \begin{enumerate}
   \item La répartition \og LangGraph pour l'orchestration, reranker fine-tuné comme brique ML,
-        sans LLM \fg{} vous convient-elle ?
+        LLM facultatif limité à US-04 et US-21 \fg{} vous convient-elle ?
   \item Un jeu de test construit à partir de vrais articles (faux documents client, références
         de l'article comme vérité terrain) est-il acceptable ?
   \item Budget ou GPU disponibles pour l'entraînement ?
