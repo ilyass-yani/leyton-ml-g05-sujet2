@@ -361,8 +361,8 @@ class ConsultantTest(unittest.TestCase):
             retry = self.client.post(f"/consultant/{dossier_id}/analyse")
         self.assertEqual(retry.status_code, 400)
         self.assertIn("L'analyse a échoué", html.unescape(retry.text))
-        self.assertIn("Lancer l'analyse", self.page(dossier_id))
-        self.assertIn("Analyse non faite", self.client.get("/consultant").text)
+        self.assertIn("Relancer l'analyse", self.page(dossier_id))
+        self.assertIn("Analyse échouée", self.client.get("/consultant").text)
         # Sans profil, il n'y a rien à valider.
         self.validate(dossier_id)
         self.assertIsNone(self.review(dossier_id).profile)
@@ -413,7 +413,7 @@ class ConsultantTest(unittest.TestCase):
             self.assertLogs("src.app.dossiers", "ERROR"),
         ):
             self.send()
-        self.assertIn("<td>Analyse non faite</td>", self.listed("Entreprise Fictive"))
+        self.assertIn("<td>Analyse échouée</td>", self.listed("Entreprise Fictive"))
 
     def test_list_shows_a_running_search(self) -> None:
         dossier_id = self.send()

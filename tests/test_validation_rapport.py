@@ -28,6 +28,7 @@ class ReportValidationTest(unittest.TestCase):
         self.dossier_id = dossiers.create_dossier(self.root, "Entreprise Fictive")
         self.assertIsNone(dossiers.save_document(self.root, self.dossier_id, "spec.pdf", PDF))
         self.assertEqual(dossiers.send_dossier(self.root, self.dossier_id), [])
+        self.assertIsNone(dossiers.analyze_dossier(self.root, self.dossier_id))
 
     def validate_profile(self) -> None:
         profile = graph.read_profile(self.database, self.dossier_id).profile

@@ -10,6 +10,7 @@ from __future__ import annotations
 import logging
 import os
 import sqlite3
+import threading
 from collections.abc import Iterator, Sequence
 from contextlib import contextmanager
 from pathlib import Path
@@ -38,6 +39,7 @@ from src.models import (
     RankedSource,
     ReportSentence,
     Source,
+    Step,
 )
 from src.search.broaden import (
     MAX_BROADENINGS,
@@ -62,6 +64,9 @@ from src.search.providers import (
 from src.search.rerank import TOP_K, get_scorer, justify, order_sources, ranking_query
 
 LOGGER = logging.getLogger(__name__)
+# Une analyse relancée pendant que la première tourne encore effacerait le profil validé entre-temps.
+# shortcut: un seul verrou pour tous les dossiers ; un verrou par dossier si plusieurs clients envoient en même temps.
+_ANALYSIS_LOCK = threading.Lock()
 
 # Seuls types de src/models.py que LangGraph a le droit de relire : à compléter quand l'état en contient d'autres.
 _SERDE = JsonPlusSerializer(
@@ -80,8 +85,18 @@ class Context(TypedDict):
 
 
 class ProfileReview(NamedTuple):
-    profile: ProjectProfile | None  # None : analyse pas faite, ou échouée
+    profile: ProjectProfile | None  # None : analyse pas finie, ou échouée
     validated: bool
+
+
+class Progress(NamedTuple):
+    """Avancement d'un dossier (US-03)."""
+
+    step: Step  # dernière étape terminée
+    review: ProfileReview
+    has_sources: bool
+    failed: bool
+    updated_at: str | None  # None : analyse jamais lancée
 
 
 class SearchReview(NamedTuple):
@@ -258,11 +273,22 @@ def _config(dossier_id: str, version: str | None = None) -> dict:
     return {"configurable": {"thread_id": dossier_id} | ({"checkpoint_id": version} if version else {})}
 
 
-def read_profile(database: Path, dossier_id: str) -> ProfileReview:
+def read_progress(database: Path, dossier_id: str) -> Progress:
     with _open(database) as graph:
         state = graph.get_state(_config(dossier_id))
     profile = state.values.get("profile")
-    return ProfileReview(profile, profile is not None and "valider_profil" not in state.next)
+    return Progress(
+        # Le nœud de recherche écrit son étape avant chaque relance (US-09) : elle n'est pas encore terminée.
+        step="analyse" if "chercher_sources" in state.next else state.values.get("step", "depose"),
+        review=ProfileReview(profile, profile is not None and "valider_profil" not in state.next),
+        has_sources=bool(state.values.get("sources")),
+        failed=any(task.error for task in state.tasks),
+        updated_at=state.created_at,
+    )
+
+
+def read_profile(database: Path, dossier_id: str) -> ProfileReview:
+    return read_progress(database, dossier_id).review
 
 
 def read_search_results(database: Path, dossier_id: str, version: str | None = None) -> SearchReview:
@@ -299,13 +325,14 @@ def read_search_results(database: Path, dossier_id: str, version: str | None = N
 
 def analyze(database: Path, dossier_id: str, documents: list[Path]) -> None:
     """Extrait le profil puis attend le consultant. Sans effet si le profil existe déjà."""
-    if read_profile(database, dossier_id).profile is None:
-        with _open(database) as graph:
-            graph.invoke(
-                {"dossier_id": dossier_id},
-                _config(dossier_id),
-                context={"documents": documents, "database": database},
-            )
+    with _ANALYSIS_LOCK:
+        if read_profile(database, dossier_id).profile is None:
+            with _open(database) as graph:
+                graph.invoke(
+                    {"dossier_id": dossier_id},
+                    _config(dossier_id),
+                    context={"documents": documents, "database": database},
+                )
 
 
 def validate_profile(database: Path, dossier_id: str, profile: ProjectProfile) -> None:
