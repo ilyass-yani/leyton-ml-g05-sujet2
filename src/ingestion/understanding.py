@@ -61,7 +61,8 @@ def _quote(text: str, passages: Sequence[Passage]) -> EvidenceClaim | None:
         return None
     # Le modèle change parfois une apostrophe ou une espace : seuls les mots comptent, dans un même paragraphe.
     end = "" if text.rstrip()[-1].isalnum() else r"(?:\s?[.?!])?"
-    pattern = re.compile(rf"(?<![^\W_]){r'(?:[^\w\n]|_)+'.join(words)}(?![^\W_]){end}", re.IGNORECASE)
+    quote = r"(?:[^\w\n]|_)+".join(words)
+    pattern = re.compile(rf"(?<![^\W_]){quote}(?![^\W_]){end}", re.IGNORECASE)
     for passage in passages:
         if match := pattern.search(passage.text):
             reference = PassageRef(
