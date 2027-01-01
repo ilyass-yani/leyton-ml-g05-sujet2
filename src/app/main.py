@@ -16,13 +16,13 @@ from fastapi.responses import HTMLResponse, RedirectResponse, Response
 from fastapi.staticfiles import StaticFiles
 from fastapi.templating import Jinja2Templates
 
-from src import graph
+from src import graph, llm
 from src.app import dossiers
 from src.app.profil import DATE_FORMAT, correct_profile
 from src.generation.cir import EMPTY, DraftSentence, compare_drafts
 from src.generation.differences import Notion, compare_notions
 from src.generation.report import Report, write_docx
-from src.models import ProjectProfile, Source, Step
+from src.models import GeneratedText, ProjectProfile, ReportSentence, Source, Step
 from src.search.collection import Candidate
 from src.search.rerank import RankedCandidate
 from src.verification.alerte import check
@@ -282,11 +282,13 @@ def _render_draft(
     rewritten: str = "",
     saved: bool = False,
     refused: str | None = None,
+    rewriting_error: str | None = None,
 ) -> HTMLResponse:
     """Page du brouillon ; `rewritten` : reformulation de `phrase` à comparer à son passage (US-14).
 
     `saved` : `phrase` vient d'être enregistrée, elle est comparée de la même façon.
     `refused` : texte qui n'a pas pu être enregistré, réaffiché pour ne pas le perdre.
+    `rewriting_error` : pourquoi l'état de l'art n'a pas été reformulé (US-21).
     """
     dossier = _sent_dossier_or_404(dossier_id)
     search = graph.read_search_results(dossiers.database_path(app.state.dossiers_root), dossier_id)
@@ -299,6 +301,7 @@ def _render_draft(
         rewritten = sentence.text
     if rewritten and sentence and sentence.passage:
         verified = {"text": rewritten, "status": check(sentence.passage.text, sentence.quote, rewritten), "saved": saved}
+    art = search.report["art"] if draft and search.report else []
     context = {
         "draft": draft,
         "empty": EMPTY,
@@ -308,12 +311,17 @@ def _render_draft(
         "validated": search.validated,
         "version": search.version,
         "refused": refused,
+        "rewriting_error": rewriting_error,
+        "extracts": sum(isinstance(text, ReportSentence) for text in art) if llm.configured() else 0,
+        "generated": sum(isinstance(text, GeneratedText) for text in art),
     }
     response = _render_review(
         request, "brouillon.html", dossier, "phrase", sentences, phrase, missing, context, search.sources
     )
     if refused is not None:
         response.status_code = 409
+    if rewriting_error:
+        response.status_code = 503
     return response
 
 
@@ -353,6 +361,16 @@ def edit_draft(
     if target.count("-") == 1:  # une case vide : son texte est maintenant sa première phrase
         return RedirectResponse(f"{page}#{target}-1", status_code=303)
     return RedirectResponse(f"{page}?phrase={target}&enregistre=1#{target}", status_code=303)
+
+
+@app.post("/consultant/{dossier_id}/reformulation")
+def rewrite_report(request: Request, dossier_id: str, version: str = Form("")):
+    """Reformule en français les extraits de l'état de l'art, avec le LLM configuré (US-21)."""
+    _sent_dossier_or_404(dossier_id)
+    error = dossiers.rewrite_report(app.state.dossiers_root, dossier_id, version)
+    if error:
+        return _render_draft(request, dossier_id, None, rewriting_error=error)
+    return RedirectResponse(f"/consultant/{dossier_id}/brouillon", status_code=303)
 
 
 @app.post("/consultant/{dossier_id}/validation")

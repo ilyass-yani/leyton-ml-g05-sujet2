@@ -7,10 +7,19 @@ from pathlib import Path
 
 from jinja2 import Environment, FileSystemLoader, StrictUndefined
 
-from src.models import ConsultantText, EvidenceClaim, Passage, ProjectProfile, ReportSentence, Source
+from src.models import (
+    ConsultantText,
+    EvidenceClaim,
+    GeneratedText,
+    Passage,
+    ProjectProfile,
+    ReportSentence,
+    Source,
+)
 from src.search.rerank import Scorer, bm25_scores, source_passages
 
-Cells = dict[str, list[ReportSentence | ConsultantText]]
+CellText = ReportSentence | ConsultantText | GeneratedText
+Cells = dict[str, list[CellText]]
 EMPTY = "à compléter par le consultant"
 TEMPLATES = Environment(
     loader=FileSystemLoader(Path(__file__).parent / "trame"), undefined=StrictUndefined
@@ -36,9 +45,11 @@ class DraftSentence:
     passage_id: str
     # Donne la page ou la section, et la position. None : introuvable, ou ne contient pas ce texte.
     passage: Passage | None
-    # Écrite par le consultant (US-18) ; `original` : la phrase extraite qu'elle remplace, s'il y en a une.
+    # Écrite par le consultant (US-18) ou par un LLM (US-21, nom du modèle) ; `original` : la phrase extraite
+    # qu'elle remplace, s'il y en a une.
     by_consultant: bool = False
     original: str | None = None
+    model: str | None = None
 
     @property
     def quote(self) -> str:
@@ -158,9 +169,9 @@ def extract(
     }
 
 
-def _extract_of(sentence: ReportSentence | ConsultantText) -> ReportSentence | None:
-    """Phrase extraite d'un passage : la phrase elle-même, ou celle que le consultant a remplacée."""
-    return sentence.original if isinstance(sentence, ConsultantText) else sentence
+def _extract_of(sentence: CellText) -> ReportSentence | None:
+    """Phrase extraite d'un passage : la phrase elle-même, ou celle qui a été remplacée."""
+    return sentence if isinstance(sentence, ReportSentence) else sentence.original
 
 
 def edit_cells(cells: Cells, target: str, text: str) -> Cells | None:
@@ -183,7 +194,7 @@ def edit_cells(cells: Cells, target: str, text: str) -> Cells | None:
         del sentences[index]
     elif original and original.text.split() == text.split():
         sentences[index] = original  # retour à l'extrait : il redevient une citation
-    else:
+    elif sentences[index].text.split() != text.split():
         sentences[index] = ConsultantText(text=text, original=original)
     return {**cells, key: sentences}
 
@@ -221,7 +232,8 @@ def build_draft(
                         extract.passage_id if extract else "",
                         passage,
                         by_consultant,
-                        extract.text if by_consultant and extract else None,
+                        extract.text if extract and extract is not sentence else None,
+                        sentence.model if isinstance(sentence, GeneratedText) else None,
                     )
                 )
             found.append((f"{name}-{key}", sentences))
@@ -276,6 +288,8 @@ def sentence_line(sentence: DraftSentence, hidden_prefix: str = "") -> str:
     reference = f"[{source_id}] ({passage_id}{location}"
     if sentence.by_consultant:  # pas de guillemets : ce n'est plus une citation
         return f"{reference}, reformulé par le consultant) {sentence.text}"
+    if sentence.model:
+        return f"{reference}, reformulé par {sentence.model}) {sentence.text}"
     return f"{reference}) « {sentence.text} »"
 
 

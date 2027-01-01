@@ -104,6 +104,7 @@ US-17 & Relecture      & Retirer ou ajouter une source                    & Must
 US-18 & Relecture      & Modifier puis valider le rapport                 & Must \\
 US-19 & Relecture      & Retrouver les versions précédentes               & Should \\
 US-20 & Export         & Exporter le rapport en Word                      & Must \\
+US-21 & Rapport        & Un état de l'art reformulé en français           & Should \\
 \midrule
 EN-01 & --- & Mettre en place le travail d'équipe                     & Must \\
 EN-02 & --- & Poser les questions à Leyton et à l'encadrant           & Must \\
@@ -401,6 +402,30 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
 \end{itemize}
 \necessite{US-12, US-16}
 
+\carte{US-21}{Un état de l'art reformulé en français}{Should}
+\entantque{consultant}{que les extraits des sources, souvent en anglais, soient reformulés en français}
+  {partir d'un texte lisible au lieu d'un collage de citations}
+\criteres
+\begin{itemize}
+  \item le consultant lance la reformulation ; sans modèle configuré, l'application ne change pas ;
+  \item seuls les extraits des publications et brevets sont envoyés, jamais un texte du client ;
+  \item chaque phrase garde la source et le passage de son extrait, et affiche qu'elle est reformulée, à
+        l'écran comme dans les exports ;
+  \item une phrase qui ajoute un nombre ou un nom, parle à la première personne ou déclenche l'alerte d'US-14 est
+        refusée : l'extrait d'origine reste ;
+  \item les textes du consultant ne sont jamais modifiés ; la version d'avant reste dans l'historique ;
+  \item le même code marche avec une API (essais, dossiers fictifs) et avec un modèle local (soutenance).
+\end{itemize}
+\taches
+\begin{itemize}
+  \item client d'une API au format d'OpenAI, réponses gardées sur le disque ;
+  \item consigne, contrôles et type \texttt{GeneratedText} dans \texttt{src/models.py}
+        \textbf{(accord du groupe)} ;
+  \item bouton dans la page du brouillon ;
+  \item essai du même dossier avec un modèle local sur un GPU de 8 Go, comparé à l'API.
+\end{itemize}
+\necessite{US-14, US-18, US-19}
+
 % ===========================================================================
 \section*{Épopée 6 : Relecture et validation \quad\textcolor{gris}{\normalsize(consultant)}}
 
@@ -514,8 +539,8 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
 \section*{Won't : écarté pour ce projet}
 \begin{itemize}
   \item \textbf{En tant que client, recevoir un rapport entièrement rédigé par une IA}
-        \textbf{(réponse Leyton)} : écarté par la décision \og pas de LLM \fg{} (risque de
-        références inventées).
+        \textbf{(réponse Leyton)} : écarté (risque de références inventées). Un LLM reformule
+        seulement des extraits déjà sourcés (US-21).
   \item \textbf{En tant que client, modifier le rapport} : la décision du consultant prime.
   \item \textbf{En tant que consultant, chercher sur tout le web} : sources non vérifiables.
   \item \textbf{Comptes utilisateurs et authentification} : hors périmètre assumé. Pour la démo,
@@ -610,8 +635,8 @@ EN-10 & --- & Contrats de données (\texttt{src/models.py})            & Must \\
 \carte{EN-08}{Documentation}{Must}
 \criteres
 \begin{itemize}
-  \item \texttt{docs/architecture.md} et \texttt{docs/organisation.md} reflètent le plan (sans
-        LLM, LangGraph, reranker, interface, kanban) ;
+  \item \texttt{docs/architecture.md} et \texttt{docs/organisation.md} reflètent le plan (rôle
+        limité du LLM, LangGraph, reranker, interface, kanban) ;
   \item un document explique la brique ML : données, entraînement, métriques, résultats, limites ;
   \item les limites du protocole d'évaluation sont écrites : les références d'un article sont ce
         que ses auteurs ont choisi de citer, pas tout l'état de l'art pertinent ; le Recall est

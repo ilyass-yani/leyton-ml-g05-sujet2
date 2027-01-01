@@ -38,7 +38,8 @@ python -m venv .venv
 Application web (FastAPI + Jinja2 + HTMX), à ouvrir sur http://127.0.0.1:8000 :
 
 ```powershell
-.venv\Scripts\python -m uvicorn src.app.main:app --reload
+Copy-Item .env.example .env   # la première fois; les clés sont facultatives
+.venv\Scripts\python -m uvicorn src.app.main:app --reload --env-file .env
 ```
 
 Quand le consultant valide un profil complet, l'application lance la recherche multi-bases et affiche les notices et les erreurs éventuelles. Si elle trouve moins de 10 sources pertinentes, elle élargit la recherche, deux fois au plus. Les filtres d'antériorité et les contrôles DOI indiquent aussi les sources écartées. EPO OPS ajoute les brevets lorsque les variables `EPO_OPS_KEY` et `EPO_OPS_SECRET` sont configurées.
@@ -80,7 +81,7 @@ Options principales :
 .venv\Scripts\python -m src.run --dossier d1 --reranker bge   # modèle à installer : docs/reranker.md
 ```
 
-Le client utilise les APIs publiques sans clé lorsque le fournisseur le permet. `OPENALEX_API_KEY`, `SEMANTIC_SCHOLAR_API_KEY` et `CROSSREF_MAILTO` sont facultatives; EPO OPS requiert `EPO_OPS_KEY` et `EPO_OPS_SECRET`. Voir [.env.example](.env.example). Le fichier `.env` n'est pas chargé automatiquement par Python : exportez les variables dans le terminal ou configurez votre environnement. Ne placez jamais de vraie clé dans `.env.example` ou le dépôt.
+Le client utilise les APIs publiques sans clé lorsque le fournisseur le permet. `OPENALEX_API_KEY`, `SEMANTIC_SCHOLAR_API_KEY` et `CROSSREF_MAILTO` sont facultatives; EPO OPS requiert `EPO_OPS_KEY` et `EPO_OPS_SECRET`. Voir [.env.example](.env.example). L'application web lit `.env` grâce à `--env-file`; la ligne de commande ne le lit pas : exportez les variables dans le terminal. Ne placez jamais de vraie clé dans `.env.example` ou le dépôt.
 
 Les tests utilisent des fournisseurs simulés, sans réseau ni clé. La CI lance `ruff check .` et les tests sous Python 3.11 et 3.14 à chaque PR.
 
@@ -97,6 +98,7 @@ Les tests utilisent des fournisseurs simulés, sans réseau ni clé. La CI lance
 - `src/graph.py` : étapes d'un dossier dans l'application (LangGraph)
 - `src/ingestion/`, `src/search/`, `src/generation/`, `src/run.py` : pipeline
 - `src/training/` : données et fine-tuning du reranker, sur une machine avec GPU (`requirements-ml.txt`)
+- `src/llm.py` : appel au LLM facultatif (API ou modèle local)
 - `src/verification/` : alerte sur les phrases reformulées, son entraînement et sa mesure
 - `src/app/` : application web; `src/evaluation/` : mesures (Recall@k, nDCG@k, bootstrap)
 - `tests/` : tests unitaires hors ligne et tests E2E à fournisseurs simulés
@@ -117,6 +119,14 @@ Une phrase dont le passage n'existe pas est marquée « Source introuvable ».
 Les exports Markdown (ligne de commande) et Word (ligne de commande et vue consultant) suivent la [même trame](docs/trame_cir.md).
 Les extraits des documents Word du client ne sont pas encore cités, faute de numéro de page.
 Les cases sans preuve paginée du client ou sans source retenue restent à compléter.
+
+### Reformuler l'état de l'art en français
+
+Si un LLM est configuré (`LLM_BASE_URL`, `LLM_MODEL`, `LLM_API_KEY` dans `.env`), la page propose **Reformuler l'état de
+l'art en français**. Chaque extrait de publication ou de brevet est remplacé par une phrase française, marquée
+« reformulé par » avec le nom du modèle, qui garde la même source. Une phrase qui ne passe pas les contrôles laisse
+l'extrait d'origine. Aucun texte du client n'est envoyé. Le modèle de l'[alerte](docs/alerte.md) doit être installé.
+La version d'avant reste dans l'historique. Détails : [docs/choix_techniques.md](docs/choix_techniques.md).
 
 ### Modifier puis valider le rapport
 

@@ -284,6 +284,15 @@ def edit_report(root: Path, dossier_id: str, version: str, target: str, text: st
     return True
 
 
+def rewrite_report(root: Path, dossier_id: str, version: str) -> str | None:
+    """Reformule l'état de l'art (US-21) ; None si c'est enregistré, sinon le message d'échec. À valider ensuite."""
+    error = graph.rewrite_report(database_path(root), dossier_id, version)
+    if error is None:
+        with _database(root) as db:
+            db.execute("UPDATE dossiers SET valide_le = NULL WHERE id = ?", (dossier_id,))
+    return error
+
+
 def restore_version(root: Path, dossier_id: str, version: str, restored: str) -> bool:
     """Restaure une ancienne version du rapport (US-19) ; elle est à valider, même si elle l'avait été."""
     database = database_path(root)

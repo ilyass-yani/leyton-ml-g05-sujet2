@@ -24,12 +24,15 @@ from langgraph.runtime import Runtime
 from langgraph.types import Command, interrupt
 
 from src.generation.cir import Cells, DraftSection, build_draft, edit_cells, extract
+from src.generation.rewriting import rewrite
 from src.ingestion import RuleBasedProfileExtractor, ingest_file
+from src.llm import LLMError
 from src.models import (
     ConsultantText,
     DateClaim,
     DossierState,
     EvidenceClaim,
+    GeneratedText,
     Passage,
     PassageRef,
     ProjectProfile,
@@ -68,7 +71,8 @@ _ANALYSIS_LOCK = threading.Lock()
 # Seuls types de src/models.py que LangGraph a le droit de relire : à compléter quand l'état en contient d'autres.
 _SERDE = JsonPlusSerializer(
     allowed_msgpack_modules=[
-        ProjectProfile, EvidenceClaim, DateClaim, PassageRef, Source, RankedSource, Passage, ReportSentence, ConsultantText
+        ProjectProfile, EvidenceClaim, DateClaim, PassageRef, Source, RankedSource, Passage, ReportSentence, ConsultantText,
+        GeneratedText,
     ]
 )
 
@@ -365,6 +369,31 @@ def edit_report(database: Path, dossier_id: str, version: str, target: str, text
             change = "Phrase modifiée" if before == after else "Phrase retirée" if after < before else "Case complétée"
             _wait_again(graph, database, dossier_id, {"report": edited, "report_change": change})
     return True
+
+
+def rewrite_report(database: Path, dossier_id: str, version: str) -> str | None:
+    """Reformule l'état de l'art en français avec un LLM (US-21). Renvoie None si c'est enregistré, sinon le message d'échec."""
+    stale = "le rapport a changé depuis l'ouverture de cette page. Voici sa dernière version."
+    review = read_search_results(database, dossier_id)
+    if not review.complete or review.report is None or version != review.version:
+        return stale
+    before = review.report["art"]
+    try:
+        after, refused = rewrite(before, database.parent / "llm-cache")
+    except LLMError as error:
+        return str(error)
+    done = sum(old != new for old, new in zip(before, after, strict=True))
+    if not done:
+        reasons = ", ".join(f"{reason} ({count})" for reason, count in refused.items())
+        return f"aucune reformulation n'a passé les contrôles : {reasons or 'aucun extrait à reformuler'}."
+    LOGGER.info("reformulation : %d phrases enregistrées, extraits gardés : %s", done, dict(refused))
+    # Le modèle a pu répondre en plusieurs minutes : le rapport ne doit pas avoir changé entre-temps.
+    if read_search_results(database, dossier_id).version != version:
+        return stale
+    with _open(database) as graph:
+        change = f"État de l'art reformulé en français (phrases reformulées : {done}, extraits gardés : {sum(refused.values())})"
+        _wait_again(graph, database, dossier_id, {"report": {**review.report, "art": after}, "report_change": change})
+    return None
 
 
 def list_versions(database: Path, dossier_id: str) -> list[ReportVersion]:
