@@ -22,7 +22,7 @@
 - `Source.published` garde la précision donnée par la base (année, mois ou jour). Si elle ne permet pas de savoir si la source est antérieure au projet, US-06 devra la signaler.
 - Un seul fichier SQLite : les dossiers, documents, corrections et choix sur les points de différence dans nos tables; le profil, les sources, le rapport, l'étape et les versions dans celles du checkpointer LangGraph. Rien n'est stocké deux fois.
 - L'application écrit déjà dans cette base (`data/private/dossiers/base.sqlite`). Un document existe s'il est dans la base : il y est ajouté en dernier, une fois lu et accepté, donc un dépôt interrompu ne laisse rien de visible.
-- `src/graph.py` : graphe LangGraph d'un dossier, sans LLM. Il analyse les documents puis attend la validation du profil par le consultant. Tout nouveau type mis dans l'état doit être ajouté à la liste `allowed_msgpack_modules` de ce fichier, sinon LangGraph avertit à la relecture.
+- `src/graph.py` : graphe LangGraph d'un dossier. Il analyse les documents puis attend la validation du profil par le consultant. Tout nouveau type mis dans l'état doit être ajouté à la liste `allowed_msgpack_modules` de ce fichier, sinon LangGraph avertit à la relecture.
 - Les connecteurs renvoient encore `SearchResult`; US-05 les passera à `Source`.
 - Question ouverte (US-18) : une phrase écrite par le consultant n'a pas forcément de source, alors que `ReportSentence` l'exige.
 
@@ -64,6 +64,16 @@
 - Toute erreur donne « vérification non faite ». Un passage trop long n'est pas coupé : la partie enlevée pourrait être celle qui soutient la phrase.
 - Le journal de l'application note le type de l'erreur, jamais le texte du client.
 - Données, mesures, limites, licences et différence avec ALCE : [alerte.md](alerte.md).
+
+## Reformulation de l'état de l'art par un LLM (US-21)
+
+- Rôle limité : traduire et reformuler une phrase déjà extraite et sourcée. Le code garde la source; le modèle ne renvoie que du texte, relié à son extrait par un numéro.
+- Seuls des extraits de publications et de brevets partent vers le modèle. Aucun texte du client, ni son nom, ni l'identifiant du dossier (un test le vérifie).
+- `src/llm.py` parle le format d'API d'OpenAI, commun à Groq et aux serveurs locaux comme Ollama : passer de l'un à l'autre ne change que `LLM_BASE_URL`, `LLM_MODEL` et `LLM_API_KEY`.
+- Une seule requête par clic, pour tous les extraits. La réponse est gardée dans `llm-cache/`, à côté de la base : la même demande n'est pas renvoyée.
+- Contrôles, dans l'ordre : phrase présente, aucun nombre ni nom propre absent de l'extrait, pas de première personne (« nous proposons » attribuerait au client le travail d'un autre), puis l'alerte d'US-14. Une phrase refusée laisse l'extrait, et l'historique compte les refus.
+- Sans le modèle de l'alerte, aucune phrase n'est acceptée : une reformulation non vérifiée n'entre pas dans le rapport.
+- Limite : ces contrôles réduisent les erreurs, ils ne les excluent pas. L'alerte laisse passer une partie des phrases non soutenues ([alerte.md](alerte.md)) : le consultant compare chaque phrase à son extrait.
 
 ## Rapport et reproductibilité
 

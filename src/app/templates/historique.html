@@ -61,7 +61,7 @@
   {% for cell in section.cells %}
   <h5>{{ cell.label }}</h5>
   {% for sentence in cell.sentences %}
-  <p>{{ sentence.text }}{% if sentence.by_consultant %} ({{ "modifié" if sentence.original else "saisi" }} par le consultant){% endif %}</p>
+  <p>{{ sentence.text }}{% if sentence.by_consultant %} ({{ "modifié" if sentence.original else "saisi" }} par le consultant){% endif %}{% if sentence.model %} (reformulé par {{ sentence.model }}){% endif %}</p>
   {% else %}
   <p>{{ empty }}</p>
   {% endfor %}

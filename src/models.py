@@ -141,6 +141,15 @@ class ConsultantText(StrictModel):
     original: ReportSentence | None = None
 
 
+class GeneratedText(StrictModel):
+    """Reformulation d'un extrait par un LLM (US-21), jamais présentée comme une citation."""
+
+    text: str = Field(min_length=1)
+    original: ReportSentence
+    # Nom du modèle, affiché au consultant.
+    model: str = Field(min_length=1)
+
+
 Step = Literal["depose", "analyse", "sources_trouvees", "rapport_pret", "valide"]
 
 
@@ -161,6 +170,6 @@ class DossierState(TypedDict, total=False):
     # Sources pertinentes après la première recherche, puis après chaque relance (US-09).
     relevant_counts: list[int]
     # Rubrique de la trame -> phrases ; liste vide = « à compléter par le consultant ».
-    report: dict[str, list[ReportSentence | ConsultantText]]
+    report: dict[str, list[ReportSentence | ConsultantText | GeneratedText]]
     # Ce qui a créé cette version du rapport, affiché dans l'historique (US-19).
     report_change: str

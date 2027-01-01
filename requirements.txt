@@ -16,3 +16,5 @@ onnxruntime==1.32.0
 # 0.23 et non 1.x : transformers, utilisé pour l'entraînement, l'exige
 tokenizers==0.23.3
 uvicorn==0.58.0
+# lecture de .env : `uvicorn --env-file .env`
+python-dotenv==1.2.5

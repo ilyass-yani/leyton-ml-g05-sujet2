@@ -104,6 +104,12 @@ pas de question de confidentialité des données client ni de coût d'API. Limit
 rapport est moins rédigé, on le montrera honnêtement dans la comparaison avec le rapport
 écrit à la main.}
 
+\textbf{Révision proposée le 01/01/2027, à valider par le groupe (US-21).} Un LLM peut reformuler en
+français les extraits de l'état de l'art, et rien d'autre : il n'écrit ni référence, ni comparaison, ni
+avis sur l'innovation, et il ne reçoit aucun texte du client. Chaque phrase garde la source de son extrait
+et passe des contrôles ; sinon l'extrait reste. Essais avec une API gratuite sur des dossiers fictifs,
+soutenance avec un modèle local. Le LLM n'est pas la brique ML, qui reste le reranker.
+
 \subsection*{2. Brique ML : un reranker fine-tuné}
 Modèle de départ : \texttt{BAAI/bge-reranker-v2-m3} (Hugging Face), fine-tuné sur Colab ou Kaggle,
 utilisé ensuite sur CPU. Il classe les articles trouvés, et aussi les phrases à extraire pour

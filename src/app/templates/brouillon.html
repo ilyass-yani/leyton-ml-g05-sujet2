@@ -31,6 +31,7 @@
   {% if refused %}<p>Votre texte, à recopier si besoin :</p><blockquote>{{ refused }}</blockquote>{% endif %}
 </div>
 {% endif %}
+{% if rewriting_error %}<p role="alert"><strong>L'état de l'art n'a pas été reformulé</strong> : {{ rewriting_error }}</p>{% endif %}
 {% if draft %}
 {% if validated %}
 <p><strong>Rapport validé</strong>{% if dossier.valide_le %} le {{ dossier.valide_le | date_fr }}{% endif %}. Le modifier le remet en brouillon.</p>
@@ -47,6 +48,18 @@
 <p><a href="/consultant/{{ dossier.id }}/differences">Points de différence possibles</a></p>
 <p><a href="/consultant/{{ dossier.id }}/historique">Historique des versions</a></p>
 <p><a href="/consultant/{{ dossier.id }}/rapport.docx">Exporter en Word</a>{% if not validated %} (le fichier sera marqué « brouillon »){% endif %}</p>
+{% if extracts %}
+<form method="post" action="/consultant/{{ dossier.id }}/reformulation">
+  <input type="hidden" name="version" value="{{ version }}">
+  <p>
+    <button type="submit">Reformuler l'état de l'art en français</button>
+    {{ extracts }} extrait(s) des sources retenues, contrôlés un par un ; aucun texte du client n'est envoyé.
+  </p>
+</form>
+{% endif %}
+{% if generated %}
+<p>{{ generated }} phrase(s) de l'état de l'art reformulée(s) automatiquement. Comparez-les à leur extrait : les contrôles peuvent se tromper.</p>
+{% endif %}
 <p>Extraits à vérifier par le consultant. Choisissez une phrase pour voir d'où elle vient ou pour la modifier. Un texte repris dans plusieurs rubriques change partout.</p>
 {% endif %}
 {% endblock %}
